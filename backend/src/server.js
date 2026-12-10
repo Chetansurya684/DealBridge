@@ -17,13 +17,40 @@ const reviewRoutes = require("./routes/reviews");
 
 const app = express();
 
-// CORS configuration
-app.use(cors({
-  origin: [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173"
-  ]
-}));
+// Allowed frontend domains
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://deal-bridge-henna.vercel.app"
+];
+
+// Allow deployments belonging to this DealBridge Vercel project.
+const previewOriginPattern =
+  /^https:\/\/deal-bridge-[a-z0-9-]+-chetan-suryawanshis-projects\.vercel\.app$/;
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow requests without an Origin header (e.g. server-to-server).
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    if (
+      allowedOrigins.includes(origin) ||
+      previewOriginPattern.test(origin)
+    ) {
+      return callback(null, true);
+    }
+
+    console.error("CORS blocked origin:", origin);
+    return callback(new Error("Origin not allowed by CORS"));
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204
+};
+
+app.use(cors(corsOptions));
 
 // IMPORTANT: Razorpay webhook must receive the raw request body.
 // Register it before express.json().
@@ -57,7 +84,7 @@ app.get("/api/health", async (req, res) => {
       database: rows[0].database_name
     });
   } catch (error) {
-    console.error(error);
+    console.error("Database health check failed:", error);
 
     res.status(500).json({
       status: "ERROR",
@@ -79,7 +106,8 @@ app.use("/api/reviews", reviewRoutes);
 // 404 handler
 app.use((req, res) => {
   res.status(404).json({
-    message: "API endpoint not found"
+    message: "API endpoint not found",
+    path: req.originalUrl
   });
 });
 
@@ -107,7 +135,6 @@ app.listen(PORT, () => {
   console.log("Coupons: /api/coupons");
   console.log("Subscriptions: /api/subscriptions");
   console.log("Payments: /api/payments");
-  console.log("Reviews: /api/reviews");
   console.log("Webhook: /api/payments/webhook");
   console.log("==================================");
 });
