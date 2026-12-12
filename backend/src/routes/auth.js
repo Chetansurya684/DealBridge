@@ -2,17 +2,25 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
+
 const db = require("../config/db");
 const authenticateToken = require("../middleware/auth");
+const { sendBusinessEmailOtp } = require("../services/email");
 
 const router = express.Router();
 
-const OTP_EXPIRY_MINUTES = 5;
+const OTP_EXPIRY_MINUTES = 10;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const OTP_MAX_SENDS_PER_DAY = 5;
 
+// JWT TOKEN
 function createToken(user) {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is missing from environment variables.");
+  }
+
   return jwt.sign(
     { id: user.id, role: user.role },
     process.env.JWT_SECRET,
@@ -20,6 +28,7 @@ function createToken(user) {
   );
 }
 
+// NORMALIZE INDIAN MOBILE NUMBER
 function normalizeIndianMobile(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
 
@@ -27,97 +36,132 @@ function normalizeIndianMobile(phone) {
     return `91${digits}`;
   }
 
-  if (digits.length === 12 && digits.startsWith("91") && /^[6-9]/.test(digits.slice(2))) {
+  if (
+    digits.length === 12 &&
+    digits.startsWith("91") &&
+    /^[6-9]/.test(digits.slice(2))
+  ) {
     return digits;
   }
 
   return null;
 }
 
-function getMsg91Config() {
-  const authKey = process.env.MSG91_AUTH_KEY;
-  const templateId = process.env.MSG91_TEMPLATE_ID;
-
-  if (!authKey || !templateId) {
-    throw new Error("MSG91 configuration is missing");
-  }
-
-  return { authKey, templateId };
+// OTP FUNCTIONS
+function generateOtp() {
+  return String(crypto.randomInt(100000, 1000000));
 }
 
-async function sendBusinessOtp(phone) {
-  const { authKey, templateId } = getMsg91Config();
+function hashOtp(otp) {
+  return crypto.createHash("sha256").update(otp).digest("hex");
+}
 
-  const params = new URLSearchParams({
-    template_id: templateId,
-    mobile: phone,
-    otp_length: "6",
-    otp_expiry: String(OTP_EXPIRY_MINUTES),
-    realTimeResponse: "1"
-  });
+function safeOtpCompare(enteredOtp, storedHash) {
+  const enteredHash = Buffer.from(hashOtp(enteredOtp), "hex");
+  const expectedHash = Buffer.from(storedHash, "hex");
 
-  const response = await fetch(
-    `https://control.msg91.com/api/v5/otp?${params.toString()}`,
-    {
-      method: "POST",
-      headers: {
-        authkey: authKey,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({})
-    }
+  return (
+    enteredHash.length === expectedHash.length &&
+    crypto.timingSafeEqual(enteredHash, expectedHash)
+  );
+}
+
+// CREATE OTP RECORD
+async function createEmailOtpRecord(userId, email) {
+  const otp = generateOtp();
+  const otpHash = hashOtp(otp);
+
+  const expiresAt = new Date(
+    Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000
   );
 
-  const result = await response.json();
+  const [result] = await db.query(
+    `INSERT INTO business_email_otps
+      (user_id, email, otp_hash, attempts, expires_at)
+     VALUES (?, ?, ?, 0, ?)`,
+    [userId, email, otpHash, expiresAt]
+  );
 
-  if (!response.ok || result.type !== "success") {
-    console.error("MSG91 send OTP failed:", result);
-    throw new Error("Unable to send OTP SMS");
-  }
-
-  return result;
-}
-
-async function verifyBusinessOtp(phone, otp) {
-  const { authKey } = getMsg91Config();
-
-  const params = new URLSearchParams({
-    mobile: phone,
+  return {
+    id: result.insertId,
     otp
-  });
+  };
+}
 
-  const response = await fetch(
-    `https://control.msg91.com/api/v5/otp/verify?${params.toString()}`,
-    {
-      method: "GET",
-      headers: {
-        authkey: authKey
-      }
+// SEND OTP EMAIL
+async function sendEmailOtp(userId, email) {
+  console.log("[DealBridge Auth] Preparing email OTP:", email);
+
+  const record = await createEmailOtpRecord(userId, email);
+
+  try {
+    await sendBusinessEmailOtp(email, record.otp);
+
+    console.log("[DealBridge Auth] OTP email delivered:", email);
+  } catch (error) {
+    // Remove failed OTP record so the user can retry immediately.
+    try {
+      await db.query(
+        "DELETE FROM business_email_otps WHERE id = ?",
+        [record.id]
+      );
+    } catch (deleteError) {
+      console.error(
+        "[DealBridge Auth] Failed to clean up OTP record:",
+        deleteError
+      );
     }
-  );
 
-  const result = await response.json();
+    console.error("[DealBridge Auth] EMAIL DELIVERY ERROR:", {
+      code: error.code,
+      message: error.message,
+      responseCode: error.responseCode,
+      command: error.command
+    });
 
-  return response.ok && result.type === "success";
+    throw error;
+  }
 }
 
-async function createOtpRecord(userId, phone, requestId) {
-  const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
-
-  await db.query(
-    `INSERT INTO business_registration_otps
-      (user_id, phone, provider_request_id, expires_at)
-     VALUES (?, ?, ?, ?)`,
-    [userId, phone, requestId || null, expiresAt]
+// GET BUSINESS OWNER
+async function getPendingBusinessUser(userId) {
+  const [users] = await db.query(
+    `SELECT id, full_name, email, phone, role, email_verified_at
+     FROM users
+     WHERE id = ? AND role = 'BUSINESS_OWNER'`,
+    [userId]
   );
+
+  return users.length ? users[0] : null;
 }
 
+// PUBLIC USER DATA
+function publicUser(user) {
+  return {
+    id: user.id,
+    full_name: user.full_name,
+    email: user.email,
+    phone: user.phone,
+    role: user.role
+  };
+}
+
+// ==========================================
 // REGISTER CUSTOMER OR BUSINESS OWNER
+// ==========================================
+
 router.post("/register", async (req, res) => {
   try {
     const { fullName, email, phone, password, role } = req.body;
 
-    if (!fullName || !email || !password) {
+    if (
+      typeof fullName !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !fullName.trim() ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         message: "Full name, email and password are required"
       });
@@ -130,18 +174,17 @@ router.post("/register", async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const allowedRoles = ["CUSTOMER", "BUSINESS_OWNER"];
     const selectedRole = role || "CUSTOMER";
 
-    if (!allowedRoles.includes(selectedRole)) {
+    if (!["CUSTOMER", "BUSINESS_OWNER"].includes(selectedRole)) {
       return res.status(400).json({
         message: "Invalid registration role"
       });
     }
 
-    let normalizedPhone = phone ? String(phone).trim() : null;
+    let normalizedPhone = null;
 
-    if (selectedRole === "BUSINESS_OWNER") {
+    if (phone && String(phone).trim()) {
       normalizedPhone = normalizeIndianMobile(phone);
 
       if (!normalizedPhone) {
@@ -163,13 +206,14 @@ router.post("/register", async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+    const fullNameValue = fullName.trim();
 
     const [result] = await db.query(
       `INSERT INTO users
-       (full_name, email, phone, password_hash, role)
+        (full_name, email, phone, password_hash, role)
        VALUES (?, ?, ?, ?, ?)`,
       [
-        fullName.trim(),
+        fullNameValue,
         normalizedEmail,
         normalizedPhone,
         passwordHash,
@@ -179,58 +223,48 @@ router.post("/register", async (req, res) => {
 
     const user = {
       id: result.insertId,
-      full_name: fullName.trim(),
+      full_name: fullNameValue,
       email: normalizedEmail,
       phone: normalizedPhone,
       role: selectedRole
     };
 
-    // Customer registration remains unchanged.
+    // CUSTOMER: LOGIN IMMEDIATELY
     if (selectedRole === "CUSTOMER") {
-      const token = createToken(user);
-
       return res.status(201).json({
         message: "Registration successful",
-        token,
+        token: createToken(user),
         user
       });
     }
 
-    // Business owners must verify their mobile before receiving a token.
-    await createOtpRecord(user.id, normalizedPhone, null);
-
+    // BUSINESS OWNER: EMAIL VERIFICATION REQUIRED
     try {
-      const otpResult = await sendBusinessOtp(normalizedPhone);
+      await sendEmailOtp(user.id, user.email);
 
-      await db.query(
-        `UPDATE business_registration_otps
-         SET provider_request_id = ?
-         WHERE user_id = ?
-         ORDER BY id DESC
-         LIMIT 1`,
-        [otpResult.request_id || null, user.id]
+      return res.status(201).json({
+        message: "Verification code sent to your email.",
+        requiresEmailVerification: true,
+        otpSent: true,
+        userId: user.id,
+        email: user.email
+      });
+    } catch (emailError) {
+      console.error(
+        "[DealBridge Auth] Registration email failed:",
+        emailError
       );
 
       return res.status(201).json({
-        message: "Account created. OTP sent to your mobile number.",
-        requiresOtpVerification: true,
-        userId: user.id,
-        phone: normalizedPhone
-      });
-    } catch (smsError) {
-      console.error("Business registration SMS error:", smsError.message);
-
-      return res.status(201).json({
-        message: "Account created, but OTP could not be sent. Please use Resend OTP.",
-        requiresOtpVerification: true,
+        message: "Account created, but the verification email could not be sent. Please use Resend OTP.",
+        requiresEmailVerification: true,
         otpSent: false,
         userId: user.id,
-        phone: normalizedPhone
+        email: user.email
       });
     }
-
   } catch (error) {
-    console.error("Registration error:", error);
+    console.error("[DealBridge Auth] Registration error:", error);
 
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
@@ -244,42 +278,42 @@ router.post("/register", async (req, res) => {
   }
 });
 
-// VERIFY BUSINESS OWNER OTP
-router.post("/verify-business-otp", async (req, res) => {
+// ==========================================
+// VERIFY BUSINESS OWNER EMAIL OTP
+// ==========================================
+
+router.post("/verify-business-email-otp", async (req, res) => {
   try {
     const userId = Number(req.body.userId);
     const otp = String(req.body.otp || "").trim();
 
-    if (!Number.isInteger(userId) || userId <= 0 || !/^\d{6}$/.test(otp)) {
+    if (
+      !Number.isInteger(userId) ||
+      userId <= 0 ||
+      !/^\d{6}$/.test(otp)
+    ) {
       return res.status(400).json({
         message: "Enter a valid six-digit OTP"
       });
     }
 
-    const [users] = await db.query(
-      `SELECT id, full_name, email, phone, role, phone_verified_at
-       FROM users
-       WHERE id = ? AND role = 'BUSINESS_OWNER'`,
-      [userId]
-    );
+    const user = await getPendingBusinessUser(userId);
 
-    if (users.length === 0) {
+    if (!user) {
       return res.status(404).json({
         message: "Business owner account not found"
       });
     }
 
-    const user = users[0];
-
-    if (user.phone_verified_at) {
+    if (user.email_verified_at) {
       return res.status(400).json({
-        message: "Mobile number is already verified"
+        message: "Email is already verified. Please log in."
       });
     }
 
     const [otpRows] = await db.query(
-      `SELECT id, phone, attempts
-       FROM business_registration_otps
+      `SELECT id, otp_hash, attempts
+       FROM business_email_otps
        WHERE user_id = ?
          AND verified_at IS NULL
          AND expires_at > NOW()
@@ -290,42 +324,40 @@ router.post("/verify-business-otp", async (req, res) => {
 
     if (otpRows.length === 0) {
       return res.status(400).json({
-        message: "OTP expired. Please request a new OTP."
+        message: "OTP expired or not found. Please request a new OTP."
       });
     }
 
     const otpRecord = otpRows[0];
 
-    if (otpRecord.attempts >= OTP_MAX_ATTEMPTS) {
+    if (Number(otpRecord.attempts) >= OTP_MAX_ATTEMPTS) {
       return res.status(429).json({
         message: "Too many incorrect attempts. Please request a new OTP."
       });
     }
 
-    const isValid = await verifyBusinessOtp(otpRecord.phone, otp);
-
-    if (!isValid) {
+    if (!safeOtpCompare(otp, otpRecord.otp_hash)) {
       await db.query(
-        `UPDATE business_registration_otps
+        `UPDATE business_email_otps
          SET attempts = attempts + 1
          WHERE id = ?`,
         [otpRecord.id]
       );
 
       return res.status(400).json({
-        message: "Incorrect or expired OTP"
+        message: "Incorrect OTP"
       });
     }
 
     await db.query(
       `UPDATE users
-       SET phone_verified_at = NOW()
-       WHERE id = ? AND phone_verified_at IS NULL`,
+       SET email_verified_at = NOW()
+       WHERE id = ? AND email_verified_at IS NULL`,
       [userId]
     );
 
     await db.query(
-      `UPDATE business_registration_otps
+      `UPDATE business_email_otps
        SET verified_at = NOW()
        WHERE id = ?`,
       [otpRecord.id]
@@ -334,19 +366,12 @@ router.post("/verify-business-otp", async (req, res) => {
     const token = createToken(user);
 
     return res.json({
-      message: "Mobile number verified successfully. Registration completed.",
+      message: "Email verified successfully. Your business account is activated.",
       token,
-      user: {
-        id: user.id,
-        full_name: user.full_name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role
-      }
+      user: publicUser(user)
     });
-
   } catch (error) {
-    console.error("OTP verification error:", error);
+    console.error("[DealBridge Auth] OTP verification error:", error);
 
     return res.status(500).json({
       message: "Unable to verify OTP. Please try again."
@@ -354,8 +379,13 @@ router.post("/verify-business-otp", async (req, res) => {
   }
 });
 
-// RESEND BUSINESS OWNER OTP
-router.post("/resend-business-otp", async (req, res) => {
+// ==========================================
+// RESEND BUSINESS OWNER EMAIL OTP
+// ==========================================
+
+router.post("/resend-business-email-otp", async (req, res) => {
+  console.log("[DealBridge Auth] Resend OTP request received.");
+
   try {
     const userId = Number(req.body.userId);
 
@@ -365,59 +395,51 @@ router.post("/resend-business-otp", async (req, res) => {
       });
     }
 
-    const [users] = await db.query(
-      `SELECT id, phone, phone_verified_at
-       FROM users
-       WHERE id = ? AND role = 'BUSINESS_OWNER'`,
-      [userId]
-    );
+    const user = await getPendingBusinessUser(userId);
 
-    if (users.length === 0) {
+    if (!user) {
       return res.status(404).json({
         message: "Business owner account not found"
       });
     }
 
-    const user = users[0];
-
-    if (user.phone_verified_at) {
+    if (user.email_verified_at) {
       return res.status(400).json({
-        message: "Mobile number is already verified"
+        message: "Email is already verified. Please log in."
       });
     }
 
+    // RESEND COOLDOWN
     const [otpHistory] = await db.query(
       `SELECT id, created_at
-       FROM business_registration_otps
+       FROM business_email_otps
        WHERE user_id = ?
        ORDER BY id DESC
        LIMIT 1`,
       [userId]
     );
 
-    if (otpHistory.length === 0) {
-      return res.status(400).json({
-        message: "No OTP request found. Please register again."
-      });
+    if (otpHistory.length > 0) {
+      const lastOtp = otpHistory[0];
+
+      const secondsSinceLastSend =
+        (Date.now() - new Date(lastOtp.created_at).getTime()) / 1000;
+
+      if (secondsSinceLastSend < OTP_RESEND_COOLDOWN_SECONDS) {
+        const waitSeconds = Math.ceil(
+          OTP_RESEND_COOLDOWN_SECONDS - secondsSinceLastSend
+        );
+
+        return res.status(429).json({
+          message: `Please wait ${waitSeconds} seconds before requesting another OTP.`
+        });
+      }
     }
 
-    const lastOtp = otpHistory[0];
-    const secondsSinceLastSend =
-      (Date.now() - new Date(lastOtp.created_at).getTime()) / 1000;
-
-    if (secondsSinceLastSend < OTP_RESEND_COOLDOWN_SECONDS) {
-      const waitSeconds = Math.ceil(
-        OTP_RESEND_COOLDOWN_SECONDS - secondsSinceLastSend
-      );
-
-      return res.status(429).json({
-        message: `Please wait ${waitSeconds} seconds before requesting another OTP.`
-      });
-    }
-
+    // MAXIMUM FIVE SUCCESSFUL OTP REQUESTS IN 24 HOURS
     const [dailyCount] = await db.query(
       `SELECT COUNT(*) AS total
-       FROM business_registration_otps
+       FROM business_email_otps
        WHERE user_id = ?
          AND created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)`,
       [userId]
@@ -429,46 +451,49 @@ router.post("/resend-business-otp", async (req, res) => {
       });
     }
 
-    await createOtpRecord(userId, user.phone, null);
+    console.log(
+      "[DealBridge Auth] Attempting to send OTP to:",
+      user.email
+    );
 
-    try {
-      const otpResult = await sendBusinessOtp(user.phone);
+    await sendEmailOtp(user.id, user.email);
 
-      await db.query(
-        `UPDATE business_registration_otps
-         SET provider_request_id = ?
-         WHERE user_id = ?
-         ORDER BY id DESC
-         LIMIT 1`,
-        [otpResult.request_id || null, userId]
-      );
+    console.log("[DealBridge Auth] Resend completed successfully.");
 
-      return res.json({
-        message: "A new OTP has been sent to your mobile number."
-      });
-    } catch (smsError) {
-      console.error("Resend OTP SMS error:", smsError.message);
-
-      return res.status(502).json({
-        message: "Unable to send OTP right now. Please try again later."
-      });
-    }
+    return res.json({
+      success: true,
+      message: "A new verification code has been sent to your email."
+    });
 
   } catch (error) {
-    console.error("Resend OTP error:", error);
+    console.error("[DealBridge Auth] RESEND EMAIL OTP FAILED:", {
+      code: error.code,
+      message: error.message,
+      responseCode: error.responseCode,
+      command: error.command,
+      stack: error.stack
+    });
 
-    return res.status(500).json({
-      message: "Unable to resend OTP"
+    return res.status(502).json({
+      message: "Unable to send verification email right now. Please try again later."
     });
   }
 });
 
+// ==========================================
 // LOGIN
+// ==========================================
+
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         message: "Email and password are required"
       });
@@ -500,22 +525,16 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // Only business accounts that entered the new OTP flow are restricted.
-    if (user.role === "BUSINESS_OWNER" && !user.phone_verified_at) {
-      const [pendingOtp] = await db.query(
-        `SELECT id
-         FROM business_registration_otps
-         WHERE user_id = ?
-         LIMIT 1`,
-        [user.id]
-      );
-
-      if (pendingOtp.length > 0) {
-        return res.status(403).json({
-          message: "Please verify your mobile number before logging in.",
-          requiresOtpVerification: true
-        });
-      }
+    if (
+      user.role === "BUSINESS_OWNER" &&
+      !user.email_verified_at
+    ) {
+      return res.status(403).json({
+        message: "Please verify your email address before logging in.",
+        requiresEmailVerification: true,
+        userId: user.id,
+        email: user.email
+      });
     }
 
     const token = createToken(user);
@@ -523,17 +542,10 @@ router.post("/login", async (req, res) => {
     return res.json({
       message: "Login successful",
       token,
-      user: {
-        id: user.id,
-        full_name: user.full_name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role
-      }
+      user: publicUser(user)
     });
-
   } catch (error) {
-    console.error("Login error:", error);
+    console.error("[DealBridge Auth] Login error:", error);
 
     return res.status(500).json({
       message: "Login failed"
@@ -541,7 +553,10 @@ router.post("/login", async (req, res) => {
   }
 });
 
+// ==========================================
 // GET CURRENT LOGGED-IN USER
+// ==========================================
+
 router.get("/me", authenticateToken, async (req, res) => {
   try {
     const [rows] = await db.query(
@@ -557,10 +572,11 @@ router.get("/me", authenticateToken, async (req, res) => {
       });
     }
 
-    return res.json({ user: rows[0] });
-
+    return res.json({
+      user: rows[0]
+    });
   } catch (error) {
-    console.error("Current user error:", error);
+    console.error("[DealBridge Auth] Current user error:", error);
 
     return res.status(500).json({
       message: "Unable to retrieve user"

@@ -26,12 +26,10 @@ type RazorpayOptions = {
   name: string;
   description: string;
   order_id: string;
-
   hidden?: {
     contact?: boolean;
     email?: boolean;
   };
-
   config?: {
     display: {
       hide: {
@@ -40,21 +38,16 @@ type RazorpayOptions = {
       }[];
     };
   };
-
   prefill?: {
     name?: string;
     email?: string;
     contact?: string;
   };
-
   notes?: Record<string, string>;
-
   theme?: {
     color: string;
   };
-
   handler: (response: RazorpayResponse) => void;
-
   modal?: {
     ondismiss?: () => void;
   };
@@ -211,6 +204,7 @@ function App() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  // Authentication state
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authRole, setAuthRole] = useState<Role>("CUSTOMER");
   const [authName, setAuthName] = useState("");
@@ -218,6 +212,13 @@ function App() {
   const [authPhone, setAuthPhone] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+
+  // Business email OTP verification state
+  const [pendingVerification, setPendingVerification] = useState(false);
+  const [verificationUserId, setVerificationUserId] = useState<number | null>(null);
+  const [verificationEmail, setVerificationEmail] = useState("");
+  const [verificationOtp, setVerificationOtp] = useState("");
+  const [otpLoading, setOtpLoading] = useState(false);
 
   const [deals, setDeals] = useState<Deal[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -286,6 +287,7 @@ function App() {
     setTab("discover");
   };
 
+  // Registration and login
   const authenticate = async (event: React.FormEvent) => {
     event.preventDefault();
     setLoading(true);
@@ -294,20 +296,42 @@ function App() {
     try {
       const response = authMode === "register"
         ? await api.post("/auth/register", {
-            fullName: authName,
-            email: authEmail,
-            phone: authPhone,
+            fullName: authName.trim(),
+            email: authEmail.trim(),
+            phone: authPhone.trim() || undefined,
             password: authPassword,
             role: authRole
           })
         : await api.post("/auth/login", {
-            email: authEmail,
+            email: authEmail.trim(),
             password: authPassword
           });
 
-      const account = response.data.user;
+      const data = response.data;
 
-      saveSession(response.data.token, {
+      // Business owner registration requires email verification.
+      if (data.requiresEmailVerification) {
+        setVerificationUserId(Number(data.userId));
+        setVerificationEmail(data.email || authEmail.trim());
+        setVerificationOtp("");
+        setPendingVerification(true);
+
+        notify(
+          data.otpSent === false
+            ? data.message || "Your account was created, but the verification email could not be sent. Please try resending the code."
+            : data.message || "Verification code sent to your email."
+        );
+
+        return;
+      }
+
+      if (!data.token || !data.user) {
+        throw new Error(data.message || "The server returned an incomplete login response.");
+      }
+
+      const account = data.user;
+
+      saveSession(data.token, {
         id: account.id,
         full_name: account.full_name,
         email: account.email,
@@ -315,12 +339,113 @@ function App() {
         role: account.role
       });
 
-      notify(response.data.message);
+      notify(data.message || "Login successful.");
     } catch (err) {
-      notify(errorMessage(err), true);
+      // Redirect unverified business owners to OTP verification.
+      if (
+        axios.isAxiosError(err) &&
+        err.response?.status === 403 &&
+        err.response?.data?.requiresEmailVerification
+      ) {
+        const data = err.response.data;
+
+        setVerificationUserId(Number(data.userId));
+        setVerificationEmail(data.email || authEmail.trim());
+        setVerificationOtp("");
+        setPendingVerification(true);
+
+        notify(data.message || "Please verify your email before logging in.");
+      } else {
+        notify(errorMessage(err), true);
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  // Verify business email OTP
+  const verifyBusinessEmail = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!verificationUserId) {
+      notify("Verification session not found. Please register or sign in again.", true);
+      return;
+    }
+
+    if (!/^\d{6}$/.test(verificationOtp.trim())) {
+      notify("Please enter a valid 6-digit verification code.", true);
+      return;
+    }
+
+    setOtpLoading(true);
+    notify("");
+
+    try {
+      const response = await api.post("/auth/verify-business-email-otp", {
+        userId: verificationUserId,
+        otp: verificationOtp.trim()
+      });
+
+      const data = response.data;
+
+      if (!data.token || !data.user) {
+        throw new Error(data.message || "Verification response was incomplete.");
+      }
+
+      const account = data.user;
+
+      setPendingVerification(false);
+      setVerificationUserId(null);
+      setVerificationEmail("");
+      setVerificationOtp("");
+
+      saveSession(data.token, {
+        id: account.id,
+        full_name: account.full_name,
+        email: account.email,
+        phone: account.phone,
+        role: account.role
+      });
+
+      notify(data.message || "Email verified successfully. Welcome to DealBridge!");
+    } catch (err) {
+      notify(errorMessage(err), true);
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  // Resend business email OTP
+  const resendBusinessEmailOtp = async () => {
+    if (!verificationUserId) {
+      notify("Verification session not found. Please register or sign in again.", true);
+      return;
+    }
+
+    setOtpLoading(true);
+    notify("");
+
+    try {
+      const response = await api.post("/auth/resend-business-email-otp", {
+        userId: verificationUserId
+      });
+
+      setVerificationOtp("");
+      notify(response.data.message || "A new verification code has been sent.");
+    } catch (err) {
+      notify(errorMessage(err), true);
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const cancelEmailVerification = () => {
+    setPendingVerification(false);
+    setVerificationUserId(null);
+    setVerificationEmail("");
+    setVerificationOtp("");
+    setAuthMode("login");
+    notify("");
   };
 
   const loadNearbyDeals = useCallback(async (
@@ -806,63 +931,213 @@ function App() {
               <strong>Deal<span>Bridge</span></strong>
             </div>
 
-            <div className="auth-heading">
-              <span className="eyebrow">{authMode === "login" ? "WELCOME BACK" : "JOIN THE COMMUNITY"}</span>
-              <h2>{authMode === "login" ? "Good to see you." : "Let's get started."}</h2>
-              <p>{authMode === "login" ? "Sign in and pick up where you left off." : "Create your account and discover more."}</p>
-            </div>
+            {!pendingVerification ? (
+              <>
+                <div className="auth-heading">
+                  <span className="eyebrow">{authMode === "login" ? "WELCOME BACK" : "JOIN THE COMMUNITY"}</span>
+                  <h2>{authMode === "login" ? "Good to see you." : "Let's get started."}</h2>
+                  <p>{authMode === "login" ? "Sign in and pick up where you left off." : "Create your account and discover more."}</p>
+                </div>
 
-            <div className="auth-mode-switch">
-              <button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>Sign in</button>
-              <button className={authMode === "register" ? "active" : ""} onClick={() => setAuthMode("register")}>Create account</button>
-            </div>
+                <div className="auth-mode-switch">
+                  <button
+                    type="button"
+                    className={authMode === "login" ? "active" : ""}
+                    onClick={() => {
+                      setAuthMode("login");
+                      notify("");
+                    }}
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    className={authMode === "register" ? "active" : ""}
+                    onClick={() => {
+                      setAuthMode("register");
+                      notify("");
+                    }}
+                  >
+                    Create account
+                  </button>
+                </div>
 
-            <div className="account-choice-label">
-              <span>{authMode === "register" ? "I WANT TO JOIN AS A" : "CHOOSE YOUR EXPERIENCE"}</span>
-              <span className="choice-required">Select one</span>
-            </div>
+                <div className="account-choice-label">
+                  <span>{authMode === "register" ? "I WANT TO JOIN AS A" : "CHOOSE YOUR EXPERIENCE"}</span>
+                  <span className="choice-required">Select one</span>
+                </div>
 
-            <div className="account-choices">
-              <button type="button" className={`account-choice ${authRole === "CUSTOMER" ? "chosen" : ""}`} onClick={() => setAuthRole("CUSTOMER")}>
-                <div className="choice-icon customer-icon"><ShoppingBag size={21} /></div>
-                <div className="choice-copy"><strong>Customer</strong><small>Find offers & save money</small></div>
-                <span className="choice-check"><CheckCircle size={17} /></span>
-              </button>
-              <button type="button" className={`account-choice ${authRole === "BUSINESS_OWNER" ? "chosen" : ""}`} onClick={() => setAuthRole("BUSINESS_OWNER")}>
-                <div className="choice-icon business-icon"><Building2 size={21} /></div>
-                <div className="choice-copy"><strong>Business owner</strong><small>Promote your local business</small></div>
-                <span className="choice-check"><CheckCircle size={17} /></span>
-              </button>
-            </div>
+                <div className="account-choices">
+                  <button
+                    type="button"
+                    className={`account-choice ${authRole === "CUSTOMER" ? "chosen" : ""}`}
+                    onClick={() => setAuthRole("CUSTOMER")}
+                  >
+                    <div className="choice-icon customer-icon"><ShoppingBag size={21} /></div>
+                    <div className="choice-copy"><strong>Customer</strong><small>Find offers & save money</small></div>
+                    <span className="choice-check"><CheckCircle size={17} /></span>
+                  </button>
 
-            <form onSubmit={authenticate} className="auth-form">
-              {authMode === "register" && (
-                <>
+                  <button
+                    type="button"
+                    className={`account-choice ${authRole === "BUSINESS_OWNER" ? "chosen" : ""}`}
+                    onClick={() => setAuthRole("BUSINESS_OWNER")}
+                  >
+                    <div className="choice-icon business-icon"><Building2 size={21} /></div>
+                    <div className="choice-copy"><strong>Business owner</strong><small>Promote your local business</small></div>
+                    <span className="choice-check"><CheckCircle size={17} /></span>
+                  </button>
+                </div>
+
+                <form onSubmit={authenticate} className="auth-form">
+                  {authMode === "register" && (
+                    <>
+                      <div className="field">
+                        <label>Full name</label>
+                        <div className="input-with-icon">
+                          <User size={17} />
+                          <input
+                            required
+                            value={authName}
+                            onChange={e => setAuthName(e.target.value)}
+                            placeholder="Your full name"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="field">
+                        <label>Phone number <span className="optional-label">Optional</span></label>
+                        <div className="input-with-icon">
+                          <Phone size={17} />
+                          <input
+                            value={authPhone}
+                            onChange={e => setAuthPhone(e.target.value)}
+                            placeholder="Your mobile number"
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
                   <div className="field">
-                    <label>Full name</label>
-                    <div className="input-with-icon"><User size={17} /><input required value={authName} onChange={e => setAuthName(e.target.value)} placeholder="Your full name" /></div>
+                    <label>Email address</label>
+                    <div className="input-with-icon">
+                      <Mail size={17} />
+                      <input
+                        type="email"
+                        required
+                        value={authEmail}
+                        onChange={e => setAuthEmail(e.target.value)}
+                        placeholder="you@example.com"
+                      />
+                    </div>
                   </div>
+
                   <div className="field">
-                    <label>Phone number <span className="optional-label">Optional</span></label>
-                    <div className="input-with-icon"><Phone size={17} /><input value={authPhone} onChange={e => setAuthPhone(e.target.value)} placeholder="Your mobile number" /></div>
+                    <label>Password</label>
+                    <div className="input-with-icon">
+                      <LockKeyhole size={17} />
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={authMode === "register" ? 8 : 1}
+                        value={authPassword}
+                        onChange={e => setAuthPassword(e.target.value)}
+                        placeholder={authMode === "register" ? "At least 8 characters" : "Enter your password"}
+                      />
+                      <button
+                        type="button"
+                        className="password-toggle"
+                        onClick={() => setShowPassword(!showPassword)}
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
                   </div>
-                </>
-              )}
 
-              <div className="field">
-                <label>Email address</label>
-                <div className="input-with-icon"><Mail size={17} /><input type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com" /></div>
-              </div>
-              <div className="field">
-                <label>Password</label>
-                <div className="input-with-icon"><LockKeyhole size={17} /><input type={showPassword ? "text" : "password"} required minLength={authMode === "register" ? 8 : 1} value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder={authMode === "register" ? "At least 8 characters" : "Enter your password"} /><button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide" : "Show"}</button></div>
-              </div>
+                  <button className="auth-submit" disabled={loading}>
+                    <span>
+                      {loading
+                        ? "Please wait..."
+                        : authMode === "login"
+                          ? "Sign in to DealBridge"
+                          : "Create my account"}
+                    </span>
+                    {!loading && <ArrowRight size={18} />}
+                  </button>
+                </form>
+              </>
+            ) : (
+              <>
+                <div className="auth-heading">
+                  <span className="eyebrow">EMAIL VERIFICATION</span>
+                  <h2>Verify your email.</h2>
+                  <p>We've sent a 6-digit verification code to:</p>
+                  <strong>{verificationEmail}</strong>
+                </div>
 
-              <button className="auth-submit" disabled={loading}>
-                <span>{loading ? "Please wait..." : authMode === "login" ? "Sign in to DealBridge" : "Create my account"}</span>
-                {!loading && <ArrowRight size={18} />}
-              </button>
-            </form>
+                <div className="email-verification-panel">
+                  <div className="verification-icon">
+                    <Mail size={32} />
+                  </div>
+
+                  <form onSubmit={verifyBusinessEmail} className="auth-form">
+                    <div className="field">
+                      <label>6-digit verification code</label>
+                      <div className="input-with-icon">
+                        <LockKeyhole size={17} />
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          required
+                          value={verificationOtp}
+                          onChange={e =>
+                            setVerificationOtp(
+                              e.target.value.replace(/\D/g, "").slice(0, 6)
+                            )
+                          }
+                          placeholder="Enter OTP"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      className="auth-submit"
+                      type="submit"
+                      disabled={otpLoading || verificationOtp.length !== 6}
+                    >
+                      <span>{otpLoading ? "Verifying..." : "Verify email address"}</span>
+                      {!otpLoading && <ShieldCheck size={18} />}
+                    </button>
+                  </form>
+
+                  <button
+                    type="button"
+                    className="outline-button"
+                    disabled={otpLoading}
+                    onClick={resendBusinessEmailOtp}
+                  >
+                    <RefreshCw size={16} />
+                    {otpLoading ? "Please wait..." : "Resend verification code"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={otpLoading}
+                    onClick={cancelEmailVerification}
+                  >
+                    Back to sign in
+                  </button>
+
+                  <p className="auth-terms">
+                    The verification code expires after 10 minutes. Never share your code with anyone.
+                  </p>
+                </div>
+              </>
+            )}
 
             {error && <div className="alert error-alert">{error}</div>}
             {message && <div className="alert success-alert">{message}</div>}
