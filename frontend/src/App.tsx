@@ -1,4 +1,3 @@
-
 import type * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
@@ -26,40 +25,22 @@ type RazorpayOptions = {
   name: string;
   description: string;
   order_id: string;
-  hidden?: {
-    contact?: boolean;
-    email?: boolean;
-  };
+  hidden?: { contact?: boolean; email?: boolean };
   config?: {
-    display: {
-      hide: {
-        method: string;
-        flows?: string[];
-      }[];
-    };
+    display: { hide: { method: string; flows?: string[] }[] };
   };
-  prefill?: {
-    name?: string;
-    email?: string;
-    contact?: string;
-  };
+  prefill?: { name?: string; email?: string; contact?: string };
   notes?: Record<string, string>;
-  theme?: {
-    color: string;
-  };
+  theme?: { color: string };
   handler: (response: RazorpayResponse) => void;
-  modal?: {
-    ondismiss?: () => void;
-  };
+  modal?: { ondismiss?: () => void };
 };
 
 type RazorpayInstance = {
   open: () => void;
   on: (
     event: string,
-    callback: (response: {
-      error?: { description?: string };
-    }) => void
+    callback: (response: { error?: { description?: string } }) => void
   ) => void;
 };
 
@@ -79,18 +60,13 @@ function loadRazorpayScript(): Promise<boolean> {
     const existingScript = document.querySelector(
       'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
     );
-
-    if (existingScript) {
-      existingScript.remove();
-    }
+    if (existingScript) existingScript.remove();
 
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
     script.async = true;
-
     script.onload = () => resolve(Boolean(window.Razorpay));
     script.onerror = () => resolve(false);
-
     document.body.appendChild(script);
   });
 }
@@ -201,8 +177,47 @@ type AdminPagination = {
   totalPages: number;
 };
 
-
 const defaultLocation: [number, number] = [20.9042, 74.7749];
+
+/* ---------- Landing page content ---------- */
+const HOW_IT_WORKS = {
+  customer: [
+    { icon: LocateFixed, title: "Share your area", text: "Use GPS or pick a radius. We show verified shops near you, on a list and a map." },
+    { icon: Search, title: "Find a deal you like", text: "Browse cafés, salons, gyms and more. Read real reviews before you go." },
+    { icon: Ticket, title: "Claim your coupon", text: "Tap Claim and get a unique code instantly. It lives in My Coupons." },
+    { icon: CheckCircle, title: "Show it and save", text: "Show the code at the counter. The shop verifies it and your discount is applied." },
+  ],
+  business: [
+    { icon: Building2, title: "Register your shop", text: "Add your address, category and location. Our team reviews and approves it." },
+    { icon: Tag, title: "Publish an offer", text: "Set a percentage, fixed or special deal with your own dates and claim limit." },
+    { icon: MapPinned, title: "Get found nearby", text: "Approved deals appear to customers around you. Priority plans rank higher." },
+    { icon: CheckCircle, title: "Redeem and grow", text: "Verify coupon codes at the counter and track your plan and deal usage." },
+  ],
+};
+
+const CUSTOMER_BENEFITS = [
+  { title: "Real savings, close to home", text: "Percentage, fixed and special offers from shops within a few kilometres." },
+  { title: "Nothing to print or remember", text: "Every coupon is a unique code on your phone. Claim it in one tap." },
+  { title: "Trust before you visit", text: "Only admin-approved businesses are listed, with customer reviews on each." },
+  { title: "Free for customers", text: "Creating an account and claiming deals costs nothing." },
+];
+
+const BUSINESS_BENEFITS = [
+  { title: "Reach people already nearby", text: "Your deal shows up for customers searching in your area, right when they can walk in." },
+  { title: "Start with a free trial", text: "Try the Growth plan first. Move to Basic, Growth or Premium when you are ready." },
+  { title: "Safe, simple redemption", text: "One code per customer, verified at the counter. No paper, no confusion." },
+  { title: "Know your limits and results", text: "See deal usage against your plan, and unlock priority listing and analytics as you grow." },
+];
+
+const adminColumns: Record<AdminView, string[][]> = {
+  users: [["full_name", "Name"], ["email", "Email"], ["role", "Role"], ["created_at", "Registered"]],
+  businesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"], ["verification_status", "Status"]],
+  pendingBusinesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"]],
+  deals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
+  pendingDeals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
+  coupons: [["coupon_code", "Coupon Code"], ["discount_value", "Discount"], ["status", "Status"], ["customer_name", "Customer"], ["deal_title", "Deal"]],
+  dashboard: [],
+};
 
 function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error))
@@ -224,17 +239,17 @@ function App() {
   const [error, setError] = useState("");
 
   // Authentication state
- // Authentication state
-const [authStep, setAuthStep] = useState<"role" | "auth">("role");
-const [authMode, setAuthMode] = useState<"login" | "register">("login");
-const [authRole, setAuthRole] = useState<Role>("CUSTOMER");
-const [adminLoginMode, setAdminLoginMode] = useState(false);
+  const [authStep, setAuthStep] = useState<"role" | "auth">("role");
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authRole, setAuthRole] = useState<Role>("CUSTOMER");
+  const [adminLoginMode, setAdminLoginMode] = useState(false);
+  const [flowTab, setFlowTab] = useState<"customer" | "business">("customer");
 
-const [authName, setAuthName] = useState("");
-const [authEmail, setAuthEmail] = useState("");
-const [authPhone, setAuthPhone] = useState("");
-const [authPassword, setAuthPassword] = useState("");
-const [showPassword, setShowPassword] = useState(false);
+  const [authName, setAuthName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPhone, setAuthPhone] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   // Business email OTP verification state
   const [pendingVerification, setPendingVerification] = useState(false);
@@ -250,17 +265,14 @@ const [showPassword, setShowPassword] = useState(false);
   const [pendingDeals, setPendingDeals] = useState<Record<string, unknown>[]>([]);
   const [stats, setStats] = useState<Record<string, number>>({});
 
-const [adminView, setAdminView] = useState<AdminView>("dashboard");
-const [adminRecords, setAdminRecords] = useState<AdminRecord[]>([]);
-const [adminSearch, setAdminSearch] = useState("");
-const [adminPage, setAdminPage] = useState(1);
-const [adminPagination, setAdminPagination] = useState<AdminPagination>({
-  page: 1,
-  limit: 10,
-  total: 0,
-  totalPages: 1,
-});
-const [adminListLoading, setAdminListLoading] = useState(false);
+  const [adminView, setAdminView] = useState<AdminView>("dashboard");
+  const [adminRecords, setAdminRecords] = useState<AdminRecord[]>([]);
+  const [adminSearch, setAdminSearch] = useState("");
+  const [adminPage, setAdminPage] = useState(1);
+  const [adminPagination, setAdminPagination] = useState<AdminPagination>({
+    page: 1, limit: 10, total: 0, totalPages: 1,
+  });
+  const [adminListLoading, setAdminListLoading] = useState(false);
 
   const [location, setLocation] = useState<[number, number]>(defaultLocation);
   const [radius, setRadius] = useState(5);
@@ -324,102 +336,95 @@ const [adminListLoading, setAdminListLoading] = useState(false);
   };
 
   // Registration and login
-  
-const authenticate = async (event: React.FormEvent) => {
-  event.preventDefault();
-  setLoading(true);
-  notify("");
+  const authenticate = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLoading(true);
+    notify("");
 
-  try {
-    const response = authMode === "register"
-      ? await api.post("/auth/register", {
-          fullName: authName.trim(),
-          email: authEmail.trim(),
-          phone: authPhone.trim() || undefined,
-          password: authPassword,
-          role: authRole
-        })
-      : await api.post("/auth/login", {
-          email: authEmail.trim(),
-          password: authPassword,
-          role: authRole
-        });
+    try {
+      const response = authMode === "register"
+        ? await api.post("/auth/register", {
+            fullName: authName.trim(),
+            email: authEmail.trim(),
+            phone: authPhone.trim() || undefined,
+            password: authPassword,
+            role: authRole
+          })
+        : await api.post("/auth/login", {
+            email: authEmail.trim(),
+            password: authPassword,
+            role: authRole
+          });
 
-    const data = response.data;
+      const data = response.data;
 
-    // Preserve business-owner email OTP verification.
-    if (data.requiresEmailVerification) {
-      setVerificationUserId(Number(data.userId));
-      setVerificationEmail(data.email || authEmail.trim());
-      setVerificationOtp("");
-      setPendingVerification(true);
+      // Preserve business-owner email OTP verification.
+      if (data.requiresEmailVerification) {
+        setVerificationUserId(Number(data.userId));
+        setVerificationEmail(data.email || authEmail.trim());
+        setVerificationOtp("");
+        setPendingVerification(true);
 
-      notify(
-        data.otpSent === false
-          ? data.message || "Your account was created, but the verification email could not be sent. Please try resending the code."
-          : data.message || "Verification code sent to your email."
-      );
+        notify(
+          data.otpSent === false
+            ? data.message || "Your account was created, but the verification email could not be sent. Please try resending the code."
+            : data.message || "Verification code sent to your email."
+        );
+        return;
+      }
 
-      return;
+      // Successful registration: return to login without creating a session.
+      if (authMode === "register") {
+        setAuthMode("login");
+        setAuthEmail(authEmail.trim());
+        setAuthPassword("");
+        setAuthName("");
+        setAuthPhone("");
+
+        notify(
+          "Registration Successful! Your account has been created. Please log in using your registered email and password."
+        );
+        return;
+      }
+
+      // Login must return a valid session.
+      if (!data.token || !data.user) {
+        throw new Error(data.message || "The server returned an incomplete login response.");
+      }
+
+      const account = data.user;
+
+      saveSession(data.token, {
+        id: account.id,
+        full_name: account.full_name,
+        email: account.email,
+        phone: account.phone,
+        role: account.role
+      });
+
+      notify(data.message || "Login successful.");
+    } catch (err) {
+      // Redirect unverified business owners to OTP verification.
+      if (
+        axios.isAxiosError(err) &&
+        err.response?.status === 403 &&
+        err.response?.data?.requiresEmailVerification
+      ) {
+        const data = err.response.data;
+
+        setVerificationUserId(Number(data.userId));
+        setVerificationEmail(data.email || authEmail.trim());
+        setVerificationOtp("");
+        setPendingVerification(true);
+
+        notify(data.message || "Please verify your email before logging in.");
+      } else {
+        notify(errorMessage(err), true);
+      }
+    } finally {
+      setLoading(false);
     }
-
-    // Successful registration: return to login without creating a session.
-    if (authMode === "register") {
-      setAuthMode("login");
-      setAuthEmail(authEmail.trim());
-      setAuthPassword("");
-      setAuthName("");
-      setAuthPhone("");
-
-      notify(
-        "Registration Successful! Your account has been created. Please log in using your registered email and password."
-      );
-
-      return;
-    }
-
-    // Login must return a valid session.
-    if (!data.token || !data.user) {
-      throw new Error(
-        data.message || "The server returned an incomplete login response."
-      );
-    }
-
-    const account = data.user;
-
-    saveSession(data.token, {
-      id: account.id,
-      full_name: account.full_name,
-      email: account.email,
-      phone: account.phone,
-      role: account.role
-    });
-
-    notify(data.message || "Login successful.");
-
-  } catch (err) {
-    // Redirect unverified business owners to OTP verification.
-    if (
-      axios.isAxiosError(err) &&
-      err.response?.status === 403 &&
-      err.response?.data?.requiresEmailVerification
-    ) {
-      const data = err.response.data;
-
-      setVerificationUserId(Number(data.userId));
-      setVerificationEmail(data.email || authEmail.trim());
-      setVerificationOtp("");
-      setPendingVerification(true);
-
-      notify(data.message || "Please verify your email before logging in.");
-    } else {
-      notify(errorMessage(err), true);
-    }
-  } finally {
-    setLoading(false);
-  }
-};
-
+  };
 
   // Verify business email OTP
   const verifyBusinessEmail = async (event: React.FormEvent) => {
@@ -512,11 +517,7 @@ const authenticate = async (event: React.FormEvent) => {
     setLoading(true);
     try {
       const response = await api.get("/deals/nearby", {
-        params: {
-          latitude: lat,
-          longitude: lng,
-          radius: selectedRadius
-        }
+        params: { latitude: lat, longitude: lng, radius: selectedRadius }
       });
       setDeals(response.data.deals || []);
     } catch (err) {
@@ -566,7 +567,7 @@ const authenticate = async (event: React.FormEvent) => {
     }
   }, []);
 
- const loadAdmin  = useCallback(async () => {
+  const loadAdmin = useCallback(async () => {
     try {
       const [dashboard, businessList, dealList] = await Promise.all([
         api.get("/admin/dashboard"),
@@ -582,103 +583,97 @@ const authenticate = async (event: React.FormEvent) => {
     }
   }, []);
 
-const loadAdminList = useCallback(async (
-  view: AdminView,
-  page = 1,
-  search = ""
-) => {
-  const endpointMap: Record<Exclude<AdminView, "dashboard">, string> = {
-    users: "/admin/users",
-    businesses: "/admin/businesses",
-    pendingBusinesses: "/admin/businesses/pending",
-    deals: "/admin/deals",
-    pendingDeals: "/admin/deals/pending",
-    coupons: "/admin/coupons",
+  const loadAdminList = useCallback(async (
+    view: AdminView,
+    page = 1,
+    search = ""
+  ) => {
+    const endpointMap: Record<Exclude<AdminView, "dashboard">, string> = {
+      users: "/admin/users",
+      businesses: "/admin/businesses",
+      pendingBusinesses: "/admin/businesses/pending",
+      deals: "/admin/deals",
+      pendingDeals: "/admin/deals/pending",
+      coupons: "/admin/coupons",
+    };
+
+    if (view === "dashboard") return;
+
+    try {
+      setAdminListLoading(true);
+
+      const response = await api.get(endpointMap[view], {
+        params: { page, limit: 10, search },
+      });
+
+      const listKey = {
+        users: "users",
+        businesses: "businesses",
+        pendingBusinesses: "businesses",
+        deals: "deals",
+        pendingDeals: "deals",
+        coupons: "coupons",
+      }[view];
+
+      const records = response.data[listKey] || [];
+      const pagination = response.data.pagination;
+
+      setAdminRecords(records);
+
+      if (pagination) {
+        setAdminPagination(pagination);
+      } else {
+        const filteredRecords = records.filter((record: AdminRecord) =>
+          Object.values(record).some((value) =>
+            String(value ?? "").toLowerCase().includes(search.toLowerCase())
+          )
+        );
+
+        const totalPages = Math.max(1, Math.ceil(filteredRecords.length / 10));
+        const safePage = Math.min(page, totalPages);
+
+        setAdminRecords(filteredRecords.slice((safePage - 1) * 10, safePage * 10));
+        setAdminPagination({
+          page: safePage,
+          limit: 10,
+          total: filteredRecords.length,
+          totalPages,
+        });
+      }
+
+      setAdminPage(page);
+    } catch (err) {
+      notify(errorMessage(err), true);
+    } finally {
+      setAdminListLoading(false);
+    }
+  }, []);
+
+  const openAdminList = (view: AdminView) => {
+    setAdminView(view);
+    setAdminSearch("");
+    setAdminPage(1);
+    setAdminRecords([]);
+    loadAdminList(view, 1, "");
   };
 
-  if (view === "dashboard") return;
+  const searchAdminList = (value: string) => {
+    setAdminSearch(value);
+    setAdminPage(1);
+    loadAdminList(adminView, 1, value);
+  };
 
-  try {
-    setAdminListLoading(true);
+  const changeAdminPage = (page: number) => {
+    loadAdminList(adminView, page, adminSearch);
+  };
 
-    const response = await api.get(endpointMap[view], {
-      params: {
-        page,
-        limit: 10,
-        search,
-      },
-    });
-
-    const listKey = {
-      users: "users",
-      businesses: "businesses",
-      pendingBusinesses: "businesses",
-      deals: "deals",
-      pendingDeals: "deals",
-      coupons: "coupons",
-    }[view];
-
-    const records = response.data[listKey] || [];
-    const pagination = response.data.pagination;
-
-    setAdminRecords(records);
-
-    if (pagination) {
-      setAdminPagination(pagination);
-    } else {
-      const filteredRecords = records.filter((record: AdminRecord) =>
-        Object.values(record).some((value) =>
-          String(value ?? "").toLowerCase().includes(search.toLowerCase())
-        )
-      );
-
-      const totalPages = Math.max(1, Math.ceil(filteredRecords.length / 10));
-      const safePage = Math.min(page, totalPages);
-
-      setAdminRecords(filteredRecords.slice((safePage - 1) * 10, safePage * 10));
-      setAdminPagination({
-        page: safePage,
-        limit: 10,
-        total: filteredRecords.length,
-        totalPages,
-      });
-    }
-
-    setAdminPage(page);
-  } catch (err) {
-    notify(errorMessage(err), true);
-  } finally {
-    setAdminListLoading(false);
-  }
-}, []);
-
-const openAdminList = (view: AdminView) => {
-  setAdminView(view);
-  setAdminSearch("");
-  setAdminPage(1);
-  setAdminRecords([]);
-  loadAdminList(view, 1, "");
-};
-
-const searchAdminList = (value: string) => {
-  setAdminSearch(value);
-  setAdminPage(1);
-  loadAdminList(adminView, 1, value);
-};
-
-const changeAdminPage = (page: number) => {
-  loadAdminList(adminView, page, adminSearch);
-};
-
-const returnToAdminDashboard = () => {
-  setAdminView("dashboard");
-  setAdminSearch("");
-  setAdminPage(1);
-  setAdminRecords([]);
-  loadAdmin();
-};
-
-
+  const returnToAdminDashboard = () => {
+    setAdminView("dashboard");
+    setAdminSearch("");
+    setAdminPage(1);
+    setAdminRecords([]);
+    loadAdmin();
+  };
 
   const loadSubscriptions = useCallback(async () => {
     setSubscriptionLoading(true);
@@ -692,8 +687,7 @@ const returnToAdminDashboard = () => {
         ]);
 
       const planList = planResponse.data.plans || [];
-      const subscriptionList =
-        subscriptionResponse.data.subscriptions || [];
+      const subscriptionList = subscriptionResponse.data.subscriptions || [];
 
       setPlans(planList);
       setSubscriptions(subscriptionList);
@@ -701,8 +695,7 @@ const returnToAdminDashboard = () => {
 
       setSelectedBusinessId(previous => {
         const stillExists = subscriptionList.some(
-          (sub: Subscription) =>
-            Number(sub.business_id) === Number(previous)
+          (sub: Subscription) => Number(sub.business_id) === Number(previous)
         );
 
         if (stillExists) return previous;
@@ -763,10 +756,7 @@ const returnToAdminDashboard = () => {
 
       const orderResponse = await api.post(
         "/payments/manual/create-order",
-        {
-          businessId,
-          planCode
-        }
+        { businessId, planCode }
       );
 
       const order = orderResponse.data;
@@ -785,36 +775,17 @@ const returnToAdminDashboard = () => {
         description: `${planName} subscription - ${order.businessName}`,
         order_id: order.orderId,
 
-        hidden: {
-          contact: true,
-          email: true
-        },
+        hidden: { contact: true, email: true },
 
         config: isLiveMode
-          ? {
-              display: {
-                hide: [
-                  {
-                    method: "upi",
-                    flows: ["collect"]
-                  }
-                ]
-              }
-            }
+          ? { display: { hide: [{ method: "upi", flows: ["collect"] }] } }
           : undefined,
 
-        prefill: {
-          name: user?.full_name || ""
-        },
+        prefill: { name: user?.full_name || "" },
 
-        notes: {
-          businessId: String(businessId),
-          planCode
-        },
+        notes: { businessId: String(businessId), planCode },
 
-        theme: {
-          color: "#087451"
-        },
+        theme: { color: "#087451" },
 
         handler: async (paymentResponse: RazorpayResponse) => {
           try {
@@ -848,19 +819,14 @@ const returnToAdminDashboard = () => {
         modal: {
           ondismiss: () => {
             setPayingPlan(null);
-            notify(
-              "Payment window closed. Your subscription has not been changed."
-            );
+            notify("Payment window closed. Your subscription has not been changed.");
           }
         }
       });
 
       checkout.on("payment.failed", response => {
         setPayingPlan(null);
-        notify(
-          response.error?.description || "Payment failed. Please try again.",
-          true
-        );
+        notify(response.error?.description || "Payment failed. Please try again.", true);
       });
 
       checkout.open();
@@ -876,10 +842,7 @@ const returnToAdminDashboard = () => {
     api.get("/auth/me")
       .then(response => {
         setUser(response.data.user);
-        localStorage.setItem(
-          "dealbridge_user",
-          JSON.stringify(response.data.user)
-        );
+        localStorage.setItem("dealbridge_user", JSON.stringify(response.data.user));
       })
       .catch(() => logout());
   }, [token]);
@@ -988,11 +951,7 @@ const returnToAdminDashboard = () => {
 
   const updateBusinessStatus = async (id: number, status: string) => {
     try {
-      const response = await api.patch(
-        `/admin/businesses/${id}/status`,
-        { status }
-      );
-
+      const response = await api.patch(`/admin/businesses/${id}/status`, { status });
       notify(response.data.message);
       loadAdmin();
     } catch (err) {
@@ -1002,11 +961,7 @@ const returnToAdminDashboard = () => {
 
   const updateDealStatus = async (id: number, status: string) => {
     try {
-      const response = await api.patch(
-        `/admin/deals/${id}/status`,
-        { status }
-      );
-
+      const response = await api.patch(`/admin/deals/${id}/status`, { status });
       notify(response.data.message);
       loadAdmin();
     } catch (err) {
@@ -1040,393 +995,309 @@ const returnToAdminDashboard = () => {
       ];
 
   if (!user || !token) {
+    const steps = HOW_IT_WORKS[flowTab];
+
     return (
-      <div className="auth-layout">
-        <section className="auth-visual">
-          <div className="auth-brand">
-            <div className="brand-icon"><Store size={24} /></div>
-            <span>Deal<span>Bridge</span></span>
+      <div className="landing">
+        <header className="lp-nav">
+          <div className="lp-wrap">
+            <a className="lp-logo" href="#top"><i><Store size={20} /></i>Deal<b>Bridge</b></a>
+            <nav className="lp-links">
+              <a href="#how">How it works</a>
+              <a href="#benefits">Benefits</a>
+              <a href="#auth">Sign in</a>
+            </nav>
+            <a className="lp-nav-cta" href="#auth">Get started</a>
           </div>
+        </header>
 
-          <div className="auth-hero-content">
-            <div className="hero-chip"><Sparkles size={14} /> THE LOCAL ADVANTAGE</div>
-            <h1>Your city is full of <span>great deals.</span></h1>
-            <p>Discover the best of your neighbourhood. Find local favourites, unlock exclusive offers and make every purchase more rewarding.</p>
-
-            <div className="hero-preview">
-              <div className="preview-top">
-                <div className="preview-icon"><MapPin size={17} /></div>
-                <div><strong>Deals near you</strong><small>Discover something great today</small></div>
-                <span className="live-dot">LIVE</span>
-              </div>
-              <div className="preview-offers">
-                <div className="preview-offer"><span className="offer-emoji">☕</span><div><strong>Neighbourhood cafés</strong><small>Fresh offers around the corner</small></div><b>20% OFF</b></div>
-                <div className="preview-offer"><span className="offer-emoji">🛍️</span><div><strong>Local shopping</strong><small>Discover independent stores</small></div><b>15% OFF</b></div>
-              </div>
-            </div>
-
-            <div className="hero-benefits">
-              <div><MapPinned size={17} /><span>Discover nearby</span></div>
-              <div><Gift size={17} /><span>Unlock rewards</span></div>
-              <div><ShieldCheck size={17} /><span>Support local</span></div>
-            </div>
-          </div>
-
-          <div className="auth-visual-footer">
-            <span>© 2026 DealBridge</span>
-            <span>Discover local. Support local.</span>
-          </div>
-          <div className="auth-orb auth-orb-one" />
-          <div className="auth-orb auth-orb-two" />
-        </section>
-
-        
-<section className="auth-panel">
-  <div className="auth-form-wrap">
-    <div className="mobile-brand">
-      <div className="brand-icon"><Store size={22} /></div>
-      <strong>Deal<span>Bridge</span></strong>
-    </div>
-
-    {!pendingVerification ? (
-      <>
-        {authStep === "role" ? (
-          <>
-            <div className="auth-heading">
-              <span className="eyebrow">WELCOME TO DEALBRIDGE</span>
-              <h2>How would you like to continue?</h2>
-              <p>Choose your account type to get started.</p>
-            </div>
-
-            <div className="account-choices">
-              <button
-                type="button"
-                className="account-choice"
-                onClick={() => {
-                  setAuthRole("CUSTOMER");
-                  setAdminLoginMode(false);
-                  setAuthMode("login");
-                  setAuthStep("auth");
-                  notify("");
-                }}
-              >
-                <div className="choice-icon customer-icon">
-                  <ShoppingBag size={23} />
-                </div>
-                <div className="choice-copy">
-                  <strong>Customer</strong>
-                  <small>Discover local offers and save money.</small>
-                </div>
-                <ChevronRight size={19} />
-              </button>
-
-              <button
-                type="button"
-                className="account-choice"
-                onClick={() => {
-                  setAuthRole("BUSINESS_OWNER");
-                  setAdminLoginMode(false);
-                  setAuthMode("login");
-                  setAuthStep("auth");
-                  notify("");
-                }}
-              >
-                <div className="choice-icon business-icon">
-                  <Building2 size={23} />
-                </div>
-                <div className="choice-copy">
-                  <strong>Business</strong>
-                  <small>Promote your business and reach customers.</small>
-                </div>
-                <ChevronRight size={19} />
-              </button>
-
-              <button
-                type="button"
-                className="account-choice"
-                onClick={() => {
-                  setAuthRole("ADMIN");
-                  setAdminLoginMode(true);
-                  setAuthMode("login");
-                  setAuthStep("auth");
-                  notify("");
-                }}
-              >
-                <div className="choice-icon business-icon">
-                  <LockKeyhole size={23} />
-                </div>
-                <div className="choice-copy">
-                  <strong>Administrator</strong>
-                  <small>Restricted platform management access.</small>
-                </div>
-                <ChevronRight size={19} />
-              </button>
-            </div>
-
-            <div className="auth-security">
-              <ShieldCheck size={15} />
-              <span>Your information is protected and secure.</span>
-            </div>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => {
-                setAuthStep("role");
-                setAuthMode("login");
-                setAdminLoginMode(false);
-                setAuthPassword("");
-                notify("");
-              }}
-            >
-              ← Back to account selection
-            </button>
-
-            <div className="auth-heading">
-              <span className="eyebrow">
-                {adminLoginMode
-                  ? "SECURE ADMIN ACCESS"
-                  : authRole === "CUSTOMER"
-                    ? "CUSTOMER ACCOUNT"
-                    : "BUSINESS ACCOUNT"}
-              </span>
-
-              <h2>
-                {adminLoginMode
-                  ? "Administrator sign in."
-                  : authMode === "register"
-                    ? "Create your account."
-                    : "Welcome back."}
-              </h2>
-
-              <p>
-                {adminLoginMode
-                  ? "Sign in to access the restricted administration portal."
-                  : authRole === "CUSTOMER"
-                    ? "Discover local businesses and exclusive offers."
-                    : "Manage your business and publish local deals."}
+        <section className="lp-hero" id="top">
+          <div className="lp-wrap">
+            <div>
+              <span className="lp-pill"><Sparkles size={15} /> Local deals, verified by us</span>
+              <h1>Save at the shops <em>around the corner.</em></h1>
+              <p className="lp-lead">
+                DealBridge connects neighbourhood businesses with people nearby.
+                Customers claim coupons in one tap. Businesses fill their counters.
               </p>
+
+              <div className="lp-hero-actions">
+                <a className="lp-btn lp-btn-solid" href="#auth"
+                   onClick={() => { setAuthRole("CUSTOMER"); setAdminLoginMode(false); setAuthMode("register"); setAuthStep("auth"); }}>
+                  <ShoppingBag size={18} /> I want deals
+                </a>
+                <a className="lp-btn lp-btn-ghost" href="#auth"
+                   onClick={() => { setAuthRole("BUSINESS_OWNER"); setAdminLoginMode(false); setAuthMode("register"); setAuthStep("auth"); }}>
+                  <Building2 size={18} /> I own a business
+                </a>
+              </div>
+
+              <div className="lp-trust">
+                <span><ShieldCheck size={16} /> Approved businesses only</span>
+                <span><MapPin size={16} /> Works with your GPS</span>
+                <span><Gift size={16} /> Free for customers</span>
+              </div>
+
+              <div className="lp-ticket" aria-hidden="true">
+                <div className="lp-ticket-head"><MapPin size={16} /> 0.8 km away <span className="lp-live">LIVE</span></div>
+                <div className="lp-ticket-body">
+                  <div className="lp-ticket-emoji">☕</div>
+                  <div><strong>Weekend filter coffee</strong><small>Neighbourhood café</small></div>
+                  <div className="lp-ticket-off">20% OFF</div>
+                </div>
+                <div className="lp-ticket-code"><span>Your coupon code</span><code>DB-7K2M9QX4</code></div>
+              </div>
             </div>
 
-            {!adminLoginMode && (
-              <div className="auth-mode-switch">
-                <button
-                  type="button"
-                  className={authMode === "login" ? "active" : ""}
-                  onClick={() => {
-                    setAuthMode("login");
-                    setAuthPassword("");
-                    notify("");
-                  }}
-                >
-                  Sign In
-                </button>
+            <aside className="lp-card" id="auth">
+              {!pendingVerification ? (
+                authStep === "role" ? (
+                  <>
+                    <div className="auth-heading">
+                      <h2>Welcome to DealBridge</h2>
+                      <p>Choose how you want to continue.</p>
+                    </div>
 
-                <button
-                  type="button"
-                  className={authMode === "register" ? "active" : ""}
-                  onClick={() => {
-                    setAuthMode("register");
-                    setAuthPassword("");
-                    notify("");
-                  }}
-                >
-                  Register
-                </button>
-              </div>
-            )}
+                    <div className="account-choices" style={{ marginTop: 20 }}>
+                      <button type="button" className="account-choice"
+                        onClick={() => { setAuthRole("CUSTOMER"); setAdminLoginMode(false); setAuthMode("login"); setAuthStep("auth"); notify(""); }}>
+                        <div className="choice-icon customer-icon"><ShoppingBag size={22} /></div>
+                        <div className="choice-copy"><strong>Customer</strong><small>Find offers near you and save money.</small></div>
+                        <ChevronRight size={19} />
+                      </button>
 
-            <form onSubmit={authenticate} className="auth-form">
-              {authMode === "register" && !adminLoginMode && (
+                      <button type="button" className="account-choice"
+                        onClick={() => { setAuthRole("BUSINESS_OWNER"); setAdminLoginMode(false); setAuthMode("login"); setAuthStep("auth"); notify(""); }}>
+                        <div className="choice-icon business-icon"><Building2 size={22} /></div>
+                        <div className="choice-copy"><strong>Business</strong><small>Promote your shop and reach customers.</small></div>
+                        <ChevronRight size={19} />
+                      </button>
+
+                      <button type="button" className="account-choice"
+                        onClick={() => { setAuthRole("ADMIN"); setAdminLoginMode(true); setAuthMode("login"); setAuthStep("auth"); notify(""); }}>
+                        <div className="choice-icon business-icon"><LockKeyhole size={22} /></div>
+                        <div className="choice-copy"><strong>Administrator</strong><small>Restricted platform access.</small></div>
+                        <ChevronRight size={19} />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="auth-heading">
+                      <h2>
+                        {adminLoginMode ? "Administrator sign in"
+                          : authMode === "register" ? "Create your account" : "Welcome back"}
+                      </h2>
+                      <p>
+                        {adminLoginMode ? "Sign in to the restricted administration portal."
+                          : authRole === "CUSTOMER" ? "Discover local businesses and exclusive offers."
+                          : "Manage your business and publish local deals."}
+                      </p>
+                    </div>
+
+                    {!adminLoginMode && (
+                      <div className="auth-mode-switch">
+                        <button type="button" className={authMode === "login" ? "active" : ""}
+                          onClick={() => { setAuthMode("login"); setAuthPassword(""); notify(""); }}>Sign in</button>
+                        <button type="button" className={authMode === "register" ? "active" : ""}
+                          onClick={() => { setAuthMode("register"); setAuthPassword(""); notify(""); }}>Register</button>
+                      </div>
+                    )}
+
+                    <form onSubmit={authenticate} className="auth-form" style={adminLoginMode ? { marginTop: 22 } : undefined}>
+                      {authMode === "register" && !adminLoginMode && (
+                        <>
+                          <div className="field">
+                            <label>Full name</label>
+                            <div className="input-with-icon"><User size={17} />
+                              <input required value={authName} onChange={e => setAuthName(e.target.value)} placeholder="Your full name" autoComplete="name" />
+                            </div>
+                          </div>
+                          <div className="field">
+                            <label>Phone number <span className="optional-label">Optional</span></label>
+                            <div className="input-with-icon"><Phone size={17} />
+                              <input type="tel" inputMode="tel" value={authPhone} onChange={e => setAuthPhone(e.target.value)} placeholder="Your mobile number" autoComplete="tel" />
+                            </div>
+                          </div>
+                        </>
+                      )}
+
+                      <div className="field">
+                        <label>Email address</label>
+                        <div className="input-with-icon"><Mail size={17} />
+                          <input type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
+                        </div>
+                      </div>
+
+                      <div className="field">
+                        <label>Password</label>
+                        <div className="input-with-icon"><LockKeyhole size={17} />
+                          <input
+                            type={showPassword ? "text" : "password"}
+                            required
+                            minLength={authMode === "register" ? 8 : 1}
+                            value={authPassword}
+                            onChange={e => setAuthPassword(e.target.value)}
+                            autoComplete={authMode === "register" ? "new-password" : "current-password"}
+                            placeholder={authMode === "register" ? "At least 8 characters" : "Enter your password"}
+                          />
+                          <button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)}>
+                            {showPassword ? "Hide" : "Show"}
+                          </button>
+                        </div>
+                      </div>
+
+                      <button type="submit" className="auth-submit" disabled={loading}>
+                        <span>
+                          {loading ? "Please wait..."
+                            : adminLoginMode ? "Sign in as administrator"
+                            : authMode === "register" ? "Create my account" : "Sign in to DealBridge"}
+                        </span>
+                        {!loading && <ArrowRight size={18} />}
+                      </button>
+                    </form>
+
+                    <button
+                      type="button"
+                      className="back-under"
+                      onClick={() => {
+                        setAuthStep("role");
+                        setAuthMode("login");
+                        setAdminLoginMode(false);
+                        setAuthPassword("");
+                        notify("");
+                      }}
+                    >
+                      ← Back to account selection
+                    </button>
+
+                    {adminLoginMode && (
+                      <p className="auth-terms">Administrator accounts cannot be created through public registration.</p>
+                    )}
+                  </>
+                )
+              ) : (
                 <>
-                  <div className="field">
-                    <label>Full name</label>
-                    <div className="input-with-icon">
-                      <User size={17} />
-                      <input
-                        required
-                        value={authName}
-                        onChange={e => setAuthName(e.target.value)}
-                        placeholder="Your full name"
-                      />
-                    </div>
+                  <div className="auth-heading">
+                    <h2>Verify your email</h2>
+                    <p>We sent a 6-digit code to <strong>{verificationEmail}</strong></p>
                   </div>
 
-                  <div className="field">
-                    <label>
-                      Phone number <span className="optional-label">Optional</span>
-                    </label>
-                    <div className="input-with-icon">
-                      <Phone size={17} />
-                      <input
-                        value={authPhone}
-                        onChange={e => setAuthPhone(e.target.value)}
-                        placeholder="Your mobile number"
-                      />
+                  <form onSubmit={verifyBusinessEmail} className="auth-form" style={{ marginTop: 22 }}>
+                    <div className="field">
+                      <label>6-digit verification code</label>
+                      <div className="input-with-icon"><LockKeyhole size={17} />
+                        <input
+                          type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
+                          value={verificationOtp}
+                          onChange={e => setVerificationOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          placeholder="Enter OTP"
+                        />
+                      </div>
                     </div>
-                  </div>
+                    <button className="auth-submit" type="submit" disabled={otpLoading || verificationOtp.length !== 6}>
+                      <span>{otpLoading ? "Verifying..." : "Verify email address"}</span>
+                      {!otpLoading && <ShieldCheck size={18} />}
+                    </button>
+                  </form>
+
+                  <button type="button" className="back-under" disabled={otpLoading} onClick={resendBusinessEmailOtp}>
+                    <RefreshCw size={16} /> {otpLoading ? "Please wait..." : "Resend verification code"}
+                  </button>
+                  <button type="button" className="back-under" disabled={otpLoading} onClick={cancelEmailVerification}>
+                    ← Back to sign in
+                  </button>
+                  <p className="auth-terms">The code expires after 10 minutes. Never share it with anyone.</p>
                 </>
               )}
 
-              <div className="field">
-                <label>Email address</label>
-                <div className="input-with-icon">
-                  <Mail size={17} />
-                  <input
-                    type="email"
-                    required
-                    value={authEmail}
-                    onChange={e => setAuthEmail(e.target.value)}
-                    placeholder="you@example.com"
-                  />
-                </div>
-              </div>
+              {error && <div className="alert error-alert">{error}</div>}
+              {message && <div className="alert success-alert">{message}</div>}
 
-              <div className="field">
-                <label>Password</label>
-                <div className="input-with-icon">
-                  <LockKeyhole size={17} />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    minLength={authMode === "register" ? 8 : 1}
-                    value={authPassword}
-                    onChange={e => setAuthPassword(e.target.value)}
-                    placeholder={
-                      authMode === "register"
-                        ? "At least 8 characters"
-                        : "Enter your password"
-                    }
-                  />
-
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? "Hide" : "Show"}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="auth-submit"
-                disabled={loading}
-              >
-                <span>
-                  {loading
-                    ? "Please wait..."
-                    : adminLoginMode
-                      ? "Sign in as administrator"
-                      : authMode === "register"
-                        ? "Create my account"
-                        : "Sign in to DealBridge"}
-                </span>
-
-                {!loading && <ArrowRight size={18} />}
-              </button>
-            </form>
-
-            {adminLoginMode && (
-              <p className="auth-terms">
-                Administrator accounts cannot be created through public registration.
-              </p>
-            )}
-          </>
-        )}
-      </>
-    ) : (
-      <>
-        <div className="auth-heading">
-          <span className="eyebrow">EMAIL VERIFICATION</span>
-          <h2>Verify your email.</h2>
-          <p>We've sent a 6-digit verification code to:</p>
-          <strong>{verificationEmail}</strong>
-        </div>
-
-        <div className="email-verification-panel">
-          <div className="verification-icon">
-            <Mail size={32} />
+              <div className="auth-security"><ShieldCheck size={15} /><span>Your information is protected and secure.</span></div>
+              <p className="auth-terms">By continuing, you agree to our Terms of Service and Privacy Policy.</p>
+            </aside>
           </div>
+        </section>
 
-          <form onSubmit={verifyBusinessEmail} className="auth-form">
-            <div className="field">
-              <label>6-digit verification code</label>
-              <div className="input-with-icon">
-                <LockKeyhole size={17} />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  required
-                  value={verificationOtp}
-                  onChange={e =>
-                    setVerificationOtp(
-                      e.target.value.replace(/\D/g, "").slice(0, 6)
-                    )
-                  }
-                  placeholder="Enter OTP"
-                />
-              </div>
+        <section className="lp-section" id="how">
+          <div className="lp-wrap">
+            <div className="lp-head">
+              <h2>How DealBridge works</h2>
+              <p>Four simple steps, whether you are shopping or selling.</p>
             </div>
 
-            <button
-              className="auth-submit"
-              type="submit"
-              disabled={otpLoading || verificationOtp.length !== 6}
-            >
-              <span>
-                {otpLoading ? "Verifying..." : "Verify email address"}
-              </span>
-              {!otpLoading && <ShieldCheck size={18} />}
-            </button>
-          </form>
+            <div className="lp-tabs" role="tablist">
+              <button role="tab" aria-selected={flowTab === "customer"} className={flowTab === "customer" ? "on" : ""} onClick={() => setFlowTab("customer")}>For customers</button>
+              <button role="tab" aria-selected={flowTab === "business"} className={flowTab === "business" ? "on" : ""} onClick={() => setFlowTab("business")}>For businesses</button>
+            </div>
 
-          <button
-            type="button"
-            className="outline-button"
-            disabled={otpLoading}
-            onClick={resendBusinessEmailOtp}
-          >
-            <RefreshCw size={16} />
-            {otpLoading ? "Please wait..." : "Resend verification code"}
-          </button>
+            <div className="lp-steps">
+              {steps.map((s, i) => {
+                const Icon = s.icon;
+                return (
+                  <article className="lp-step" key={s.title}>
+                    <div className="lp-step-no">{i + 1}</div>
+                    <Icon className="lp-step-ico" size={26} />
+                    <h3>{s.title}</h3>
+                    <p>{s.text}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
 
-          <button
-            type="button"
-            className="text-button"
-            disabled={otpLoading}
-            onClick={cancelEmailVerification}
-          >
-            Back to sign in
-          </button>
+        <section className="lp-section lp-benefits" id="benefits">
+          <div className="lp-wrap">
+            <div className="lp-head">
+              <h2>Good for shoppers. Good for shops.</h2>
+              <p>When neighbours find each other, both sides win.</p>
+            </div>
 
-          <p className="auth-terms">
-            The verification code expires after 10 minutes.
-            Never share your code with anyone.
-          </p>
+            <div className="lp-benefit-grid">
+              <div className="lp-benefit">
+                <div className="lp-benefit-top">
+                  <i><ShoppingBag size={24} /></i>
+                  <div><h3>For customers</h3><span>Spend less, discover more</span></div>
+                </div>
+                <ul>
+                  {CUSTOMER_BENEFITS.map(b => (
+                    <li key={b.title}><Check /><div><strong>{b.title}</strong><span>{b.text}</span></div></li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="lp-benefit biz">
+                <div className="lp-benefit-top">
+                  <i><TrendingUp size={24} /></i>
+                  <div><h3>For businesses</h3><span>More footfall, less guesswork</span></div>
+                </div>
+                <ul>
+                  {BUSINESS_BENEFITS.map(b => (
+                    <li key={b.title}><Check /><div><strong>{b.title}</strong><span>{b.text}</span></div></li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-section">
+          <div className="lp-wrap">
+            <div className="lp-final">
+              <h2>Your neighbourhood is waiting.</h2>
+              <p>Create a free account in under a minute and see what is on offer near you.</p>
+              <a className="lp-btn" href="#auth">Create your account <ArrowRight size={18} /></a>
+            </div>
+            <footer className="lp-footer"><span>© 2026 DealBridge</span><span>Discover local. Support local.</span></footer>
+          </div>
+        </section>
+
+        <div className="lp-mobile-bar">
+          <span>Local deals near you</span>
+          <a href="#auth">Get started</a>
         </div>
-      </>
-    )}
-
-    {error && <div className="alert error-alert">{error}</div>}
-    {message && <div className="alert success-alert">{message}</div>}
-
-    <div className="auth-security">
-      <ShieldCheck size={15} />
-      <span>Your information is protected and secure.</span>
-    </div>
-
-    <p className="auth-terms">
-      By continuing, you agree to our Terms of Service and Privacy Policy.
-    </p>
-  </div>
-</section>
-
       </div>
     );
   }
@@ -1515,19 +1386,8 @@ const returnToAdminDashboard = () => {
                       <div className="deal-footer">
                         <span><Clock size={14} /> Until {new Date(deal.expires_at).toLocaleDateString()}</span>
                         <div className="deal-card-actions">
-                          <button
-                            type="button"
-                            className="outline-button"
-                            onClick={() => setReviewsBusinessId(deal.business_id)}
-                          >
-                            View Reviews
-                          </button>
-                          <button
-                            className="primary-button claim-button"
-                            onClick={() => claimCoupon(deal.deal_id)}
-                          >
-                            Claim
-                          </button>
+                          <button type="button" className="outline-button" onClick={() => setReviewsBusinessId(deal.business_id)}>View Reviews</button>
+                          <button className="primary-button claim-button" onClick={() => claimCoupon(deal.deal_id)}>Claim</button>
                         </div>
                       </div>
                     </div>
@@ -1663,9 +1523,7 @@ const returnToAdminDashboard = () => {
               ).length;
 
               const dealLimit = Number(sub.max_active_deals) || 0;
-              const progress = dealLimit > 0
-                ? Math.min(100, (usedDeals / dealLimit) * 100)
-                : 0;
+              const progress = dealLimit > 0 ? Math.min(100, (usedDeals / dealLimit) * 100) : 0;
 
               const isTrial = sub.subscription_status === "TRIALING";
               const isExpired = sub.subscription_status === "EXPIRED";
@@ -1705,10 +1563,7 @@ const returnToAdminDashboard = () => {
                         <div>
                           <strong>{daysRemaining} days remaining in your Growth trial</strong>
                           <p>
-                            Trial ends: {trialEnd?.toLocaleString("en-IN", {
-                              dateStyle: "medium",
-                              timeStyle: "short"
-                            })}
+                            Trial ends: {trialEnd?.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
                           </p>
                         </div>
                       </div>
@@ -1737,9 +1592,7 @@ const returnToAdminDashboard = () => {
                         <div className="usage-fill" style={{ width: `${progress}%` }} />
                       </div>
 
-                      <p className="muted usage-caption">
-                        Pending and active deals count towards your plan limit.
-                      </p>
+                      <p className="muted usage-caption">Pending and active deals count towards your plan limit.</p>
                     </div>
 
                     <div className="subscription-features">
@@ -1785,14 +1638,10 @@ const returnToAdminDashboard = () => {
                     <select
                       id="subscription-business"
                       value={selectedBusinessId}
-                      onChange={e => setSelectedBusinessId(
-                        e.target.value ? Number(e.target.value) : ""
-                      )}
+                      onChange={e => setSelectedBusinessId(e.target.value ? Number(e.target.value) : "")}
                     >
                       {subscriptions.map(sub => (
-                        <option key={sub.business_id} value={sub.business_id}>
-                          {sub.business_name}
-                        </option>
+                        <option key={sub.business_id} value={sub.business_id}>{sub.business_name}</option>
                       ))}
                     </select>
                   </div>
@@ -1828,15 +1677,11 @@ const returnToAdminDashboard = () => {
                         <h3>{plan.plan_name}</h3>
 
                         <div className="plan-price">
-                          {isEnterprise
-                            ? "Custom"
-                            : `₹${Number(plan.monthly_price).toLocaleString("en-IN")}`}
+                          {isEnterprise ? "Custom" : `₹${Number(plan.monthly_price).toLocaleString("en-IN")}`}
                           <small>{isEnterprise ? " pricing" : "/month"}</small>
                         </div>
 
-                        <p className="plan-deal-count">
-                          {Number(plan.max_active_deals).toLocaleString("en-IN")} deals
-                        </p>
+                        <p className="plan-deal-count">{Number(plan.max_active_deals).toLocaleString("en-IN")} deals</p>
 
                         <div className="plan-feature-list">
                           <div><Check size={16} /> Deal creation limit</div>
@@ -1855,24 +1700,14 @@ const returnToAdminDashboard = () => {
                             <CheckCircle size={16} /> Current plan
                           </button>
                         ) : isEnterprise ? (
-                          <button className="outline-button plan-action" disabled>
-                            Contact DealBridge
-                          </button>
+                          <button className="outline-button plan-action" disabled>Contact DealBridge</button>
                         ) : paid ? (
                           <button
                             className="primary-button plan-action"
-                            disabled={
-                              !selectedBusinessId ||
-                              payingPlan !== null ||
-                              changingPlan !== null
-                            }
+                            disabled={!selectedBusinessId || payingPlan !== null || changingPlan !== null}
                             onClick={() => {
                               if (selectedBusinessId) {
-                                startManualPayment(
-                                  Number(selectedBusinessId),
-                                  plan.plan_code,
-                                  plan.plan_name
-                                );
+                                startManualPayment(Number(selectedBusinessId), plan.plan_code, plan.plan_name);
                               }
                             }}
                           >
@@ -1886,15 +1721,9 @@ const returnToAdminDashboard = () => {
                         ) : (
                           <button
                             className="outline-button plan-action"
-                            disabled={
-                              !selectedBusinessId ||
-                              changingPlan !== null ||
-                              payingPlan !== null
-                            }
+                            disabled={!selectedBusinessId || changingPlan !== null || payingPlan !== null}
                             onClick={() => {
-                              if (selectedBusinessId) {
-                                selectBasicPlan(Number(selectedBusinessId));
-                              }
+                              if (selectedBusinessId) selectBasicPlan(Number(selectedBusinessId));
                             }}
                           >
                             {isChanging ? "Updating..." : "Switch to Basic"}
@@ -1929,225 +1758,179 @@ const returnToAdminDashboard = () => {
             </div>
           </>}
 
-          
-{/* ADMIN */}
-{user.role === "ADMIN" && tab === "admin" && (
-  <>
-    {adminView === "dashboard" ? (
-      <>
-        <div className="page-heading">
-          <div>
-            <span className="eyebrow">PLATFORM MANAGEMENT</span>
-            <h1>Admin dashboard</h1>
-            <p>Monitor activity and manage business and deal approvals.</p>
-          </div>
-          <button className="outline-button" onClick={loadAdmin}>
-            <RefreshCw size={16} /> Refresh
-          </button>
-        </div>
+          {/* ADMIN */}
+          {user.role === "ADMIN" && tab === "admin" && (
+            <>
+              {adminView === "dashboard" ? (
+                <>
+                  <div className="page-heading">
+                    <div>
+                      <span className="eyebrow">PLATFORM MANAGEMENT</span>
+                      <h1>Admin dashboard</h1>
+                      <p>Monitor activity and manage business and deal approvals.</p>
+                    </div>
+                    <button className="outline-button" onClick={loadAdmin}><RefreshCw size={16} /> Refresh</button>
+                  </div>
 
-        <div className="stat-row admin-stats">
-          <StatCard title="Total users" value={stats.users ?? 0} icon={<User />} onClick={() => openAdminList("users")} />
-          <StatCard title="Businesses" value={stats.businesses ?? 0} icon={<Store />} onClick={() => openAdminList("businesses")} />
-          <StatCard title="Pending shops" value={stats.pendingBusinesses ?? 0} icon={<Clock />} onClick={() => openAdminList("pendingBusinesses")} />
-          <StatCard title="Total deals" value={stats.deals ?? 0} icon={<Tag />} onClick={() => openAdminList("deals")} />
-          <StatCard title="Pending deals" value={stats.pendingDeals ?? 0} icon={<Ticket />} onClick={() => openAdminList("pendingDeals")} />
-          <StatCard title="Coupons" value={stats.coupons ?? 0} icon={<Gift />} onClick={() => openAdminList("coupons")} />
-        </div>
+                  <div className="stat-row admin-stats">
+                    <StatCard title="Total users" value={stats.users ?? 0} icon={<User />} onClick={() => openAdminList("users")} />
+                    <StatCard title="Businesses" value={stats.businesses ?? 0} icon={<Store />} onClick={() => openAdminList("businesses")} />
+                    <StatCard title="Pending shops" value={stats.pendingBusinesses ?? 0} icon={<Clock />} onClick={() => openAdminList("pendingBusinesses")} />
+                    <StatCard title="Total deals" value={stats.deals ?? 0} icon={<Tag />} onClick={() => openAdminList("deals")} />
+                    <StatCard title="Pending deals" value={stats.pendingDeals ?? 0} icon={<Ticket />} onClick={() => openAdminList("pendingDeals")} />
+                    <StatCard title="Coupons" value={stats.coupons ?? 0} icon={<Gift />} onClick={() => openAdminList("coupons")} />
+                  </div>
 
-        <div className="table-card">
-          <div className="table-title">Pending business approvals ({pendingBusinesses.length})</div>
-          {pendingBusinesses.length === 0 ? (
-            <div className="empty-state">No pending business approvals.</div>
-          ) : (
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr><th>Business</th><th>Address</th><th>Owner</th><th>Actions</th></tr>
-                </thead>
-                <tbody>
-                  {pendingBusinesses.map(b => (
-                    <tr key={b.id}>
-                      <td>{b.name}</td>
-                      <td>{b.address}</td>
-                      <td>{(b as Business & { owner_name?: string }).owner_name}</td>
-                      <td>
-                        <div className="action-group">
-                          <button className="approve-button" onClick={() => updateBusinessStatus(b.id, "APPROVED")}>Approve</button>
-                          <button className="reject-button" onClick={() => updateBusinessStatus(b.id, "REJECTED")}>Reject</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  <div className="table-card">
+                    <div className="table-title">Pending business approvals ({pendingBusinesses.length})</div>
+                    {pendingBusinesses.length === 0 ? (
+                      <div className="empty-state">No pending business approvals.</div>
+                    ) : (
+                      <div className="table-scroll">
+                        <table>
+                          <thead><tr><th>Business</th><th>Address</th><th>Owner</th><th>Actions</th></tr></thead>
+                          <tbody>
+                            {pendingBusinesses.map(b => (
+                              <tr key={b.id}>
+                                <td>{b.name}</td>
+                                <td>{b.address}</td>
+                                <td>{(b as Business & { owner_name?: string }).owner_name}</td>
+                                <td>
+                                  <div className="action-group">
+                                    <button className="approve-button" onClick={() => updateBusinessStatus(b.id, "APPROVED")}>Approve</button>
+                                    <button className="reject-button" onClick={() => updateBusinessStatus(b.id, "REJECTED")}>Reject</button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="table-card">
+                    <div className="table-title">Pending deal approvals ({pendingDeals.length})</div>
+                    {pendingDeals.length === 0 ? (
+                      <div className="empty-state">No pending deals.</div>
+                    ) : (
+                      <div className="table-scroll">
+                        <table>
+                          <thead><tr><th>Deal</th><th>Business</th><th>Actions</th></tr></thead>
+                          <tbody>
+                            {pendingDeals.map(deal => {
+                              const item = deal as { id: number; title: string; business_name: string };
+                              return (
+                                <tr key={item.id}>
+                                  <td>{item.title}</td>
+                                  <td>{item.business_name}</td>
+                                  <td>
+                                    <div className="action-group">
+                                      <button className="approve-button" onClick={() => updateDealStatus(item.id, "ACTIVE")}>Approve</button>
+                                      <button className="reject-button" onClick={() => updateDealStatus(item.id, "REJECTED")}>Reject</button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="page-heading">
+                    <div>
+                      <span className="eyebrow">PLATFORM MANAGEMENT</span>
+                      <h1>
+                        {{
+                          users: "All Users",
+                          businesses: "All Businesses",
+                          pendingBusinesses: "Pending Businesses",
+                          deals: "All Deals",
+                          pendingDeals: "Pending Deals",
+                          coupons: "All Coupons",
+                          dashboard: "Admin Dashboard",
+                        }[adminView]}
+                      </h1>
+                      <p>Search and manage platform records.</p>
+                    </div>
+                    <button className="outline-button" onClick={returnToAdminDashboard}>← Back to Dashboard</button>
+                  </div>
+
+                  <div className="table-card">
+                    <div className="table-title">Total records: {adminPagination.total}</div>
+
+                    <div style={{ padding: "16px" }}>
+                      <input
+                        type="search"
+                        placeholder="Search records..."
+                        value={adminSearch}
+                        onChange={(e) => searchAdminList(e.target.value)}
+                        style={{ width: "100%", maxWidth: "420px" }}
+                      />
+                    </div>
+
+                    {adminListLoading ? (
+                      <div className="empty-state">Loading records...</div>
+                    ) : adminRecords.length === 0 ? (
+                      <div className="empty-state">No records found.</div>
+                    ) : (
+                      <div className="table-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              {(adminColumns)[adminView].map(([key, label]) => (
+                                <th key={key}>{label}</th>
+                              ))}
+                              {adminView === "pendingBusinesses" || adminView === "pendingDeals" ? <th>Actions</th> : null}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {adminRecords.map((record, index) => (
+                              <tr key={String(record.id ?? index)}>
+                                {(adminColumns)[adminView].map(([key]) => (
+                                  <td key={key}>{String(record[key] ?? "—")}</td>
+                                ))}
+
+                                {adminView === "pendingBusinesses" ? (
+                                  <td>
+                                    <div className="action-group">
+                                      <button className="approve-button" onClick={() => updateBusinessStatus(Number(record.id), "APPROVED")}>Approve</button>
+                                      <button className="reject-button" onClick={() => updateBusinessStatus(Number(record.id), "REJECTED")}>Reject</button>
+                                    </div>
+                                  </td>
+                                ) : null}
+
+                                {adminView === "pendingDeals" ? (
+                                  <td>
+                                    <div className="action-group">
+                                      <button className="approve-button" onClick={() => updateDealStatus(Number(record.id), "ACTIVE")}>Approve</button>
+                                      <button className="reject-button" onClick={() => updateDealStatus(Number(record.id), "REJECTED")}>Reject</button>
+                                    </div>
+                                  </td>
+                                ) : null}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", padding: "16px", flexWrap: "wrap" }}>
+                      <span>Page {adminPagination.page} of {adminPagination.totalPages}</span>
+                      <div className="action-group">
+                        <button className="outline-button" disabled={adminPage <= 1 || adminListLoading} onClick={() => changeAdminPage(adminPage - 1)}>Previous</button>
+                        <button className="outline-button" disabled={adminPage >= adminPagination.totalPages || adminListLoading} onClick={() => changeAdminPage(adminPage + 1)}>Next</button>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
           )}
-        </div>
-
-        <div className="table-card">
-          <div className="table-title">Pending deal approvals ({pendingDeals.length})</div>
-          {pendingDeals.length === 0 ? (
-            <div className="empty-state">No pending deals.</div>
-          ) : (
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr><th>Deal</th><th>Business</th><th>Actions</th></tr>
-                </thead>
-                <tbody>
-                  {pendingDeals.map(deal => {
-                    const item = deal as { id: number; title: string; business_name: string };
-                    return (
-                      <tr key={item.id}>
-                        <td>{item.title}</td>
-                        <td>{item.business_name}</td>
-                        <td>
-                          <div className="action-group">
-                            <button className="approve-button" onClick={() => updateDealStatus(item.id, "ACTIVE")}>Approve</button>
-                            <button className="reject-button" onClick={() => updateDealStatus(item.id, "REJECTED")}>Reject</button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </>
-    ) : (
-      <>
-        <div className="page-heading">
-          <div>
-            <span className="eyebrow">PLATFORM MANAGEMENT</span>
-            <h1>
-              {{
-                users: "All Users",
-                businesses: "All Businesses",
-                pendingBusinesses: "Pending Businesses",
-                deals: "All Deals",
-                pendingDeals: "Pending Deals",
-                coupons: "All Coupons",
-                dashboard: "Admin Dashboard",
-              }[adminView]}
-            </h1>
-            <p>Search and manage platform records.</p>
-          </div>
-          <button className="outline-button" onClick={returnToAdminDashboard}>
-            ← Back to Dashboard
-          </button>
-        </div>
-
-        <div className="table-card">
-          <div className="table-title">
-            Total records: {adminPagination.total}
-          </div>
-
-          <div style={{ padding: "16px" }}>
-            <input
-              type="search"
-              placeholder="Search records..."
-              value={adminSearch}
-              onChange={(e) => searchAdminList(e.target.value)}
-              style={{ width: "100%", maxWidth: "420px" }}
-            />
-          </div>
-
-          {adminListLoading ? (
-            <div className="empty-state">Loading records...</div>
-          ) : adminRecords.length === 0 ? (
-            <div className="empty-state">No records found.</div>
-          ) : (
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {(
-                      {
-                        users: [["full_name", "Name"], ["email", "Email"], ["role", "Role"], ["created_at", "Registered"]],
-                        businesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"], ["verification_status", "Status"]],
-                        pendingBusinesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"]],
-                        deals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
-                        pendingDeals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
-                        coupons: [["coupon_code", "Coupon Code"], ["discount_value", "Discount"], ["status", "Status"], ["customer_name", "Customer"], ["deal_title", "Deal"]],
-                        dashboard: [],
-                      } as Record<AdminView, string[][]>
-                    )[adminView].map(([key, label]) => (
-                      <th key={key}>{label}</th>
-                    ))}
-                    {adminView === "pendingBusinesses" || adminView === "pendingDeals" ? <th>Actions</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {adminRecords.map((record, index) => (
-                    <tr key={String(record.id ?? index)}>
-                      {(
-                        {
-                          users: [["full_name", "Name"], ["email", "Email"], ["role", "Role"], ["created_at", "Registered"]],
-                          businesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"], ["verification_status", "Status"]],
-                          pendingBusinesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"]],
-                          deals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
-                          pendingDeals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
-                          coupons: [["coupon_code", "Coupon Code"], ["discount_value", "Discount"], ["status", "Status"], ["customer_name", "Customer"], ["deal_title", "Deal"]],
-                          dashboard: [],
-                        } as Record<AdminView, string[][]>
-                      )[adminView].map(([key]) => (
-                        <td key={key}>{String(record[key] ?? "—")}</td>
-                      ))}
-
-                      {adminView === "pendingBusinesses" ? (
-                        <td>
-                          <div className="action-group">
-                            <button className="approve-button" onClick={() => updateBusinessStatus(Number(record.id), "APPROVED")}>Approve</button>
-                            <button className="reject-button" onClick={() => updateBusinessStatus(Number(record.id), "REJECTED")}>Reject</button>
-                          </div>
-                        </td>
-                      ) : null}
-
-                      {adminView === "pendingDeals" ? (
-                        <td>
-                          <div className="action-group">
-                            <button className="approve-button" onClick={() => updateDealStatus(Number(record.id), "ACTIVE")}>Approve</button>
-                            <button className="reject-button" onClick={() => updateDealStatus(Number(record.id), "REJECTED")}>Reject</button>
-                          </div>
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", padding: "16px", flexWrap: "wrap" }}>
-            <span>
-              Page {adminPagination.page} of {adminPagination.totalPages}
-            </span>
-            <div className="action-group">
-              <button
-                className="outline-button"
-                disabled={adminPage <= 1 || adminListLoading}
-                onClick={() => changeAdminPage(adminPage - 1)}
-              >
-                Previous
-              </button>
-              <button
-                className="outline-button"
-                disabled={adminPage >= adminPagination.totalPages || adminListLoading}
-                onClick={() => changeAdminPage(adminPage + 1)}
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        </div>
-      </>
-    )}
-  </>
-)}
-
 
           {/* BUSINESS REVIEWS PANEL */}
           {reviewsBusinessId !== null && (
@@ -2183,7 +1966,6 @@ function Field({ label, value, onChange, required = false, inputType = "text", p
   );
 }
 
-
 function StatCard({ title, value, icon, onClick }: {
   title: string;
   value: number;
@@ -2214,7 +1996,6 @@ function StatCard({ title, value, icon, onClick }: {
     </button>
   );
 }
-
 
 function Status({ value }: { value: string }) {
   return <span className={`status-pill status-${value.toLowerCase()}`}>{value.replace("_", " ")}</span>;
