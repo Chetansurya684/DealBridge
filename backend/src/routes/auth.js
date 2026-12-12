@@ -15,6 +15,8 @@ const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const OTP_MAX_SENDS_PER_DAY = 5;
 
+const VERIFIABLE_ROLES = ["CUSTOMER", "BUSINESS_OWNER"];
+
 // ==========================================
 // JWT TOKEN
 // ==========================================
@@ -114,7 +116,6 @@ async function sendEmailOtp(userId, email) {
 
     console.log("[DealBridge Auth] OTP email delivered:", email);
   } catch (error) {
-    // Remove failed OTP record so the user can retry immediately.
     try {
       await db.query(
         "DELETE FROM business_email_otps WHERE id = ?",
@@ -139,14 +140,15 @@ async function sendEmailOtp(userId, email) {
 }
 
 // ==========================================
-// GET BUSINESS OWNER
+// GET CUSTOMER OR BUSINESS OWNER
 // ==========================================
 
-async function getPendingBusinessUser(userId) {
+async function getPendingVerificationUser(userId) {
   const [users] = await db.query(
     `SELECT id, full_name, email, phone, role, email_verified_at
      FROM users
-     WHERE id = ? AND role = 'BUSINESS_OWNER'`,
+     WHERE id = ?
+       AND role IN ('CUSTOMER', 'BUSINESS_OWNER')`,
     [userId]
   );
 
@@ -197,8 +199,7 @@ router.post("/register", async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase();
     const selectedRole = role || "CUSTOMER";
 
-    // Public registration must never create ADMIN accounts.
-    if (!["CUSTOMER", "BUSINESS_OWNER"].includes(selectedRole)) {
+    if (!VERIFIABLE_ROLES.includes(selectedRole)) {
       return res.status(400).json({
         message: "Invalid registration role"
       });
@@ -243,33 +244,19 @@ router.post("/register", async (req, res) => {
       ]
     );
 
-    const user = {
-      id: result.insertId,
-      full_name: fullNameValue,
-      email: normalizedEmail,
-      phone: normalizedPhone,
-      role: selectedRole
-    };
+    const userId = result.insertId;
 
-    // CUSTOMER: LOGIN IMMEDIATELY
-    if (selectedRole === "CUSTOMER") {
-      return res.status(201).json({
-        message: "Registration successful",
-        token: createToken(user),
-        user
-      });
-    }
-
-    // BUSINESS OWNER: EMAIL VERIFICATION REQUIRED
+    // CUSTOMER AND BUSINESS OWNER:
+    // Both accounts require email OTP verification.
     try {
-      await sendEmailOtp(user.id, user.email);
+      await sendEmailOtp(userId, normalizedEmail);
 
       return res.status(201).json({
         message: "Verification code sent to your email.",
         requiresEmailVerification: true,
         otpSent: true,
-        userId: user.id,
-        email: user.email
+        userId,
+        email: normalizedEmail
       });
     } catch (emailError) {
       console.error(
@@ -282,8 +269,8 @@ router.post("/register", async (req, res) => {
           "Account created, but the verification email could not be sent. Please use Resend OTP.",
         requiresEmailVerification: true,
         otpSent: false,
-        userId: user.id,
-        email: user.email
+        userId,
+        email: normalizedEmail
       });
     }
   } catch (error) {
@@ -302,7 +289,7 @@ router.post("/register", async (req, res) => {
 });
 
 // ==========================================
-// VERIFY BUSINESS OWNER EMAIL OTP
+// VERIFY CUSTOMER OR BUSINESS OWNER EMAIL OTP
 // ==========================================
 
 router.post("/verify-business-email-otp", async (req, res) => {
@@ -320,11 +307,11 @@ router.post("/verify-business-email-otp", async (req, res) => {
       });
     }
 
-    const user = await getPendingBusinessUser(userId);
+    const user = await getPendingVerificationUser(userId);
 
     if (!user) {
       return res.status(404).json({
-        message: "Business owner account not found"
+        message: "Account not found"
       });
     }
 
@@ -386,6 +373,21 @@ router.post("/verify-business-email-otp", async (req, res) => {
       [otpRecord.id]
     );
 
+    // CUSTOMER:
+    // Verification completes registration, but does not log the user in.
+    if (user.role === "CUSTOMER") {
+      return res.json({
+        success: true,
+        emailVerified: true,
+        requiresLogin: true,
+        role: "CUSTOMER",
+        message:
+          "Email verified successfully! Your Customer account is activated. Please log in."
+      });
+    }
+
+    // BUSINESS OWNER:
+    // Preserve the existing automatic login after OTP verification.
     const token = createToken(user);
 
     return res.json({
@@ -404,7 +406,7 @@ router.post("/verify-business-email-otp", async (req, res) => {
 });
 
 // ==========================================
-// RESEND BUSINESS OWNER EMAIL OTP
+// RESEND CUSTOMER OR BUSINESS OWNER EMAIL OTP
 // ==========================================
 
 router.post("/resend-business-email-otp", async (req, res) => {
@@ -419,11 +421,11 @@ router.post("/resend-business-email-otp", async (req, res) => {
       });
     }
 
-    const user = await getPendingBusinessUser(userId);
+    const user = await getPendingVerificationUser(userId);
 
     if (!user) {
       return res.status(404).json({
-        message: "Business owner account not found"
+        message: "Account not found"
       });
     }
 
@@ -557,7 +559,6 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // Verify selected login type against the actual database role.
     if (user.role !== role) {
       const messages = {
         CUSTOMER:
@@ -573,9 +574,9 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // Business Owners must verify their email before login.
+    // Both Customers and Business Owners must verify their email.
     if (
-      user.role === "BUSINESS_OWNER" &&
+      VERIFIABLE_ROLES.includes(user.role) &&
       !user.email_verified_at
     ) {
       return res.status(403).json({
