@@ -15,7 +15,10 @@ const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const OTP_MAX_SENDS_PER_DAY = 5;
 
+// ==========================================
 // JWT TOKEN
+// ==========================================
+
 function createToken(user) {
   if (!process.env.JWT_SECRET) {
     throw new Error("JWT_SECRET is missing from environment variables.");
@@ -28,7 +31,10 @@ function createToken(user) {
   );
 }
 
+// ==========================================
 // NORMALIZE INDIAN MOBILE NUMBER
+// ==========================================
+
 function normalizeIndianMobile(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
 
@@ -47,7 +53,10 @@ function normalizeIndianMobile(phone) {
   return null;
 }
 
+// ==========================================
 // OTP FUNCTIONS
+// ==========================================
+
 function generateOtp() {
   return String(crypto.randomInt(100000, 1000000));
 }
@@ -66,7 +75,10 @@ function safeOtpCompare(enteredOtp, storedHash) {
   );
 }
 
+// ==========================================
 // CREATE OTP RECORD
+// ==========================================
+
 async function createEmailOtpRecord(userId, email) {
   const otp = generateOtp();
   const otpHash = hashOtp(otp);
@@ -88,7 +100,10 @@ async function createEmailOtpRecord(userId, email) {
   };
 }
 
+// ==========================================
 // SEND OTP EMAIL
+// ==========================================
+
 async function sendEmailOtp(userId, email) {
   console.log("[DealBridge Auth] Preparing email OTP:", email);
 
@@ -123,7 +138,10 @@ async function sendEmailOtp(userId, email) {
   }
 }
 
+// ==========================================
 // GET BUSINESS OWNER
+// ==========================================
+
 async function getPendingBusinessUser(userId) {
   const [users] = await db.query(
     `SELECT id, full_name, email, phone, role, email_verified_at
@@ -135,7 +153,10 @@ async function getPendingBusinessUser(userId) {
   return users.length ? users[0] : null;
 }
 
+// ==========================================
 // PUBLIC USER DATA
+// ==========================================
+
 function publicUser(user) {
   return {
     id: user.id,
@@ -176,6 +197,7 @@ router.post("/register", async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase();
     const selectedRole = role || "CUSTOMER";
 
+    // Public registration must never create ADMIN accounts.
     if (!["CUSTOMER", "BUSINESS_OWNER"].includes(selectedRole)) {
       return res.status(400).json({
         message: "Invalid registration role"
@@ -256,7 +278,8 @@ router.post("/register", async (req, res) => {
       );
 
       return res.status(201).json({
-        message: "Account created, but the verification email could not be sent. Please use Resend OTP.",
+        message:
+          "Account created, but the verification email could not be sent. Please use Resend OTP.",
         requiresEmailVerification: true,
         otpSent: false,
         userId: user.id,
@@ -366,7 +389,8 @@ router.post("/verify-business-email-otp", async (req, res) => {
     const token = createToken(user);
 
     return res.json({
-      message: "Email verified successfully. Your business account is activated.",
+      message:
+        "Email verified successfully. Your business account is activated.",
       token,
       user: publicUser(user)
     });
@@ -436,7 +460,7 @@ router.post("/resend-business-email-otp", async (req, res) => {
       }
     }
 
-    // MAXIMUM FIVE SUCCESSFUL OTP REQUESTS IN 24 HOURS
+    // MAXIMUM FIVE OTP REQUESTS IN 24 HOURS
     const [dailyCount] = await db.query(
       `SELECT COUNT(*) AS total
        FROM business_email_otps
@@ -464,7 +488,6 @@ router.post("/resend-business-email-otp", async (req, res) => {
       success: true,
       message: "A new verification code has been sent to your email."
     });
-
   } catch (error) {
     console.error("[DealBridge Auth] RESEND EMAIL OTP FAILED:", {
       code: error.code,
@@ -475,18 +498,19 @@ router.post("/resend-business-email-otp", async (req, res) => {
     });
 
     return res.status(502).json({
-      message: "Unable to send verification email right now. Please try again later."
+      message:
+        "Unable to send verification email right now. Please try again later."
     });
   }
 });
 
 // ==========================================
-// LOGIN
+// LOGIN WITH ROLE VERIFICATION
 // ==========================================
 
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, role } = req.body;
 
     if (
       typeof email !== "string" ||
@@ -496,6 +520,14 @@ router.post("/login", async (req, res) => {
     ) {
       return res.status(400).json({
         message: "Email and password are required"
+      });
+    }
+
+    const allowedRoles = ["CUSTOMER", "BUSINESS_OWNER", "ADMIN"];
+
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({
+        message: "Please select a valid account type."
       });
     }
 
@@ -525,6 +557,23 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    // Verify selected login type against the actual database role.
+    if (user.role !== role) {
+      const messages = {
+        CUSTOMER:
+          "This account is not registered as a Customer. Please select the correct login type.",
+        BUSINESS_OWNER:
+          "This account is not registered as a Business Owner. Please select the correct login type.",
+        ADMIN:
+          "This account does not have administrator access."
+      };
+
+      return res.status(403).json({
+        message: messages[role]
+      });
+    }
+
+    // Business Owners must verify their email before login.
     if (
       user.role === "BUSINESS_OWNER" &&
       !user.email_verified_at

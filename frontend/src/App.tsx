@@ -183,6 +183,25 @@ type Tab =
   | "discover" | "coupons" | "business"
   | "deals" | "redeem" | "admin" | "subscriptions";
 
+type AdminView =
+  | "dashboard"
+  | "users"
+  | "businesses"
+  | "pendingBusinesses"
+  | "deals"
+  | "pendingDeals"
+  | "coupons";
+
+type AdminRecord = Record<string, unknown>;
+
+type AdminPagination = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
+
+
 const defaultLocation: [number, number] = [20.9042, 74.7749];
 
 function errorMessage(error: unknown): string {
@@ -205,8 +224,9 @@ function App() {
   const [error, setError] = useState("");
 
   // Authentication state
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [authRole, setAuthRole] = useState<Role>("CUSTOMER");
+ const [authMode, setAuthMode] = useState<"login" | "register">("login");
+const [authRole, setAuthRole] = useState<Role>("CUSTOMER");
+const [adminLoginMode, setAdminLoginMode] = useState(false);
   const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPhone, setAuthPhone] = useState("");
@@ -226,6 +246,19 @@ function App() {
   const [pendingBusinesses, setPendingBusinesses] = useState<Business[]>([]);
   const [pendingDeals, setPendingDeals] = useState<Record<string, unknown>[]>([]);
   const [stats, setStats] = useState<Record<string, number>>({});
+
+const [adminView, setAdminView] = useState<AdminView>("dashboard");
+const [adminRecords, setAdminRecords] = useState<AdminRecord[]>([]);
+const [adminSearch, setAdminSearch] = useState("");
+const [adminPage, setAdminPage] = useState(1);
+const [adminPagination, setAdminPagination] = useState<AdminPagination>({
+  page: 1,
+  limit: 10,
+  total: 0,
+  totalPages: 1,
+});
+const [adminListLoading, setAdminListLoading] = useState(false);
+
   const [location, setLocation] = useState<[number, number]>(defaultLocation);
   const [radius, setRadius] = useState(5);
   const [searchText, setSearchText] = useState("");
@@ -303,9 +336,10 @@ function App() {
             role: authRole
           })
         : await api.post("/auth/login", {
-            email: authEmail.trim(),
-            password: authPassword
-          });
+    email: authEmail.trim(),
+    password: authPassword,
+    role: authRole
+  });
 
       const data = response.data;
 
@@ -508,7 +542,7 @@ function App() {
     }
   }, []);
 
-  const loadAdmin = useCallback(async () => {
+ const loadAdmin  = useCallback(async () => {
     try {
       const [dashboard, businessList, dealList] = await Promise.all([
         api.get("/admin/dashboard"),
@@ -523,6 +557,104 @@ function App() {
       notify(errorMessage(err), true);
     }
   }, []);
+
+const loadAdminList = useCallback(async (
+  view: AdminView,
+  page = 1,
+  search = ""
+) => {
+  const endpointMap: Record<Exclude<AdminView, "dashboard">, string> = {
+    users: "/admin/users",
+    businesses: "/admin/businesses",
+    pendingBusinesses: "/admin/businesses/pending",
+    deals: "/admin/deals",
+    pendingDeals: "/admin/deals/pending",
+    coupons: "/admin/coupons",
+  };
+
+  if (view === "dashboard") return;
+
+  try {
+    setAdminListLoading(true);
+
+    const response = await api.get(endpointMap[view], {
+      params: {
+        page,
+        limit: 10,
+        search,
+      },
+    });
+
+    const listKey = {
+      users: "users",
+      businesses: "businesses",
+      pendingBusinesses: "businesses",
+      deals: "deals",
+      pendingDeals: "deals",
+      coupons: "coupons",
+    }[view];
+
+    const records = response.data[listKey] || [];
+    const pagination = response.data.pagination;
+
+    setAdminRecords(records);
+
+    if (pagination) {
+      setAdminPagination(pagination);
+    } else {
+      const filteredRecords = records.filter((record: AdminRecord) =>
+        Object.values(record).some((value) =>
+          String(value ?? "").toLowerCase().includes(search.toLowerCase())
+        )
+      );
+
+      const totalPages = Math.max(1, Math.ceil(filteredRecords.length / 10));
+      const safePage = Math.min(page, totalPages);
+
+      setAdminRecords(filteredRecords.slice((safePage - 1) * 10, safePage * 10));
+      setAdminPagination({
+        page: safePage,
+        limit: 10,
+        total: filteredRecords.length,
+        totalPages,
+      });
+    }
+
+    setAdminPage(page);
+  } catch (err) {
+    notify(errorMessage(err), true);
+  } finally {
+    setAdminListLoading(false);
+  }
+}, []);
+
+const openAdminList = (view: AdminView) => {
+  setAdminView(view);
+  setAdminSearch("");
+  setAdminPage(1);
+  setAdminRecords([]);
+  loadAdminList(view, 1, "");
+};
+
+const searchAdminList = (value: string) => {
+  setAdminSearch(value);
+  setAdminPage(1);
+  loadAdminList(adminView, 1, value);
+};
+
+const changeAdminPage = (page: number) => {
+  loadAdminList(adminView, page, adminSearch);
+};
+
+const returnToAdminDashboard = () => {
+  setAdminView("dashboard");
+  setAdminSearch("");
+  setAdminPage(1);
+  setAdminRecords([]);
+  loadAdmin();
+};
+
+
 
   const loadSubscriptions = useCallback(async () => {
     setSubscriptionLoading(true);
@@ -933,61 +1065,197 @@ function App() {
 
             {!pendingVerification ? (
               <>
-                <div className="auth-heading">
-                  <span className="eyebrow">{authMode === "login" ? "WELCOME BACK" : "JOIN THE COMMUNITY"}</span>
-                  <h2>{authMode === "login" ? "Good to see you." : "Let's get started."}</h2>
-                  <p>{authMode === "login" ? "Sign in and pick up where you left off." : "Create your account and discover more."}</p>
-                </div>
+               <div className="auth-heading">
+  <span className="eyebrow">
+    {authMode === "register"
+      ? "JOIN THE COMMUNITY"
+      : adminLoginMode
+        ? "SECURE ADMIN ACCESS"
+        : "WELCOME BACK"}
+  </span>
 
-                <div className="auth-mode-switch">
-                  <button
-                    type="button"
-                    className={authMode === "login" ? "active" : ""}
-                    onClick={() => {
-                      setAuthMode("login");
-                      notify("");
-                    }}
-                  >
-                    Sign in
-                  </button>
-                  <button
-                    type="button"
-                    className={authMode === "register" ? "active" : ""}
-                    onClick={() => {
-                      setAuthMode("register");
-                      notify("");
-                    }}
-                  >
-                    Create account
-                  </button>
-                </div>
+  <h2>
+    {authMode === "register"
+      ? "Let's get started."
+      : adminLoginMode
+        ? "Administrator sign in."
+        : "Good to see you."}
+  </h2>
 
-                <div className="account-choice-label">
-                  <span>{authMode === "register" ? "I WANT TO JOIN AS A" : "CHOOSE YOUR EXPERIENCE"}</span>
-                  <span className="choice-required">Select one</span>
-                </div>
+  <p>
+    {authMode === "register"
+      ? "Create your account and discover more."
+      : adminLoginMode
+        ? "Sign in to access the restricted DealBridge Admin Portal."
+        : "Sign in and pick up where you left off."}
+  </p>
+</div>
 
-                <div className="account-choices">
-                  <button
-                    type="button"
-                    className={`account-choice ${authRole === "CUSTOMER" ? "chosen" : ""}`}
-                    onClick={() => setAuthRole("CUSTOMER")}
-                  >
-                    <div className="choice-icon customer-icon"><ShoppingBag size={21} /></div>
-                    <div className="choice-copy"><strong>Customer</strong><small>Find offers & save money</small></div>
-                    <span className="choice-check"><CheckCircle size={17} /></span>
-                  </button>
+                
+<div className="auth-mode-switch">
+  <button
+    type="button"
+    className={authMode === "login" ? "active" : ""}
+    onClick={() => {
+      setAuthMode("login");
+      setAuthRole("CUSTOMER");
+      setAdminLoginMode(false);
+      notify("");
+    }}
+  >
+    Sign in
+  </button>
 
-                  <button
-                    type="button"
-                    className={`account-choice ${authRole === "BUSINESS_OWNER" ? "chosen" : ""}`}
-                    onClick={() => setAuthRole("BUSINESS_OWNER")}
-                  >
-                    <div className="choice-icon business-icon"><Building2 size={21} /></div>
-                    <div className="choice-copy"><strong>Business owner</strong><small>Promote your local business</small></div>
-                    <span className="choice-check"><CheckCircle size={17} /></span>
-                  </button>
-                </div>
+  <button
+    type="button"
+    className={authMode === "register" ? "active" : ""}
+    onClick={() => {
+      setAuthMode("register");
+      setAuthRole("CUSTOMER");
+      setAdminLoginMode(false);
+      notify("");
+    }}
+  >
+    Create account
+  </button>
+</div>
+
+{authMode === "register" ? (
+  <>
+    <div className="account-choice-label">
+      <span>I WANT TO JOIN AS A</span>
+      <span className="choice-required">Select one</span>
+    </div>
+
+    <div className="account-choices">
+      <button
+        type="button"
+        className={`account-choice ${authRole === "CUSTOMER" ? "chosen" : ""}`}
+        onClick={() => setAuthRole("CUSTOMER")}
+      >
+        <div className="choice-icon customer-icon">
+          <ShoppingBag size={21} />
+        </div>
+        <div className="choice-copy">
+          <strong>Customer</strong>
+          <small>Find offers & save money</small>
+        </div>
+        <span className="choice-check">
+          <CheckCircle size={17} />
+        </span>
+      </button>
+
+      <button
+        type="button"
+        className={`account-choice ${authRole === "BUSINESS_OWNER" ? "chosen" : ""}`}
+        onClick={() => setAuthRole("BUSINESS_OWNER")}
+      >
+        <div className="choice-icon business-icon">
+          <Building2 size={21} />
+        </div>
+        <div className="choice-copy">
+          <strong>Business owner</strong>
+          <small>Promote your local business</small>
+        </div>
+        <span className="choice-check">
+          <CheckCircle size={17} />
+        </span>
+      </button>
+    </div>
+  </>
+) : adminLoginMode ? (
+  <div className="account-choices">
+    <div className="account-choice chosen">
+      <div className="choice-icon business-icon">
+        <LockKeyhole size={21} />
+      </div>
+      <div className="choice-copy">
+        <strong>Administrator Login</strong>
+        <small>Restricted access to DealBridge Admin Portal</small>
+      </div>
+      <span className="choice-check">
+        <CheckCircle size={17} />
+      </span>
+    </div>
+
+    <button
+      type="button"
+      className="account-choice"
+      onClick={() => {
+        setAdminLoginMode(false);
+        setAuthRole("CUSTOMER");
+        notify("");
+      }}
+    >
+      <div className="choice-copy">
+        <strong>Back to Customer / Business Login</strong>
+        <small>Return to regular account sign in</small>
+      </div>
+    </button>
+  </div>
+) : (
+  <>
+    <div className="account-choice-label">
+      <span>CHOOSE YOUR EXPERIENCE</span>
+      <span className="choice-required">Select one</span>
+    </div>
+
+    <div className="account-choices">
+      <button
+        type="button"
+        className={`account-choice ${authRole === "CUSTOMER" ? "chosen" : ""}`}
+        onClick={() => setAuthRole("CUSTOMER")}
+      >
+        <div className="choice-icon customer-icon">
+          <ShoppingBag size={21} />
+        </div>
+        <div className="choice-copy">
+          <strong>Customer</strong>
+          <small>Find offers & save money</small>
+        </div>
+        <span className="choice-check">
+          <CheckCircle size={17} />
+        </span>
+      </button>
+
+      <button
+        type="button"
+        className={`account-choice ${authRole === "BUSINESS_OWNER" ? "chosen" : ""}`}
+        onClick={() => setAuthRole("BUSINESS_OWNER")}
+      >
+        <div className="choice-icon business-icon">
+          <Building2 size={21} />
+        </div>
+        <div className="choice-copy">
+          <strong>Business owner</strong>
+          <small>Promote your local business</small>
+        </div>
+        <span className="choice-check">
+          <CheckCircle size={17} />
+        </span>
+      </button>
+
+      <button
+        type="button"
+        className="account-choice"
+        onClick={() => {
+          setAuthRole("ADMIN");
+          setAdminLoginMode(true);
+          notify("");
+        }}
+      >
+        <div className="choice-icon business-icon">
+          <LockKeyhole size={21} />
+        </div>
+        <div className="choice-copy">
+          <strong>Admin Login</strong>
+          <small>Restricted administrator access</small>
+        </div>
+      </button>
+    </div>
+  </>
+)}
+
 
                 <form onSubmit={authenticate} className="auth-form">
                   {authMode === "register" && (
@@ -1055,16 +1323,23 @@ function App() {
                     </div>
                   </div>
 
-                  <button className="auth-submit" disabled={loading}>
-                    <span>
-                      {loading
-                        ? "Please wait..."
-                        : authMode === "login"
-                          ? "Sign in to DealBridge"
-                          : "Create my account"}
-                    </span>
-                    {!loading && <ArrowRight size={18} />}
-                  </button>
+                  <button
+  type="submit"
+  className="auth-submit"
+  disabled={loading}
+>
+  <span>
+    {loading
+      ? "Please wait..."
+      : authMode === "register"
+        ? "Create my account"
+        : adminLoginMode
+          ? "Sign in as administrator"
+          : "Sign in to DealBridge"}
+  </span>
+
+  {!loading && <ArrowRight size={18} />}
+</button>
                 </form>
               </>
             ) : (
@@ -1648,58 +1923,225 @@ function App() {
             </div>
           </>}
 
-          {/* ADMIN */}
-          {user.role === "ADMIN" && tab === "admin" && <>
-            <div className="page-heading">
-              <div><span className="eyebrow">PLATFORM MANAGEMENT</span><h1>Admin dashboard</h1><p>Monitor activity and manage business and deal approvals.</p></div>
-              <button className="outline-button" onClick={loadAdmin}><RefreshCw size={16} /> Refresh</button>
-            </div>
+          
+{/* ADMIN */}
+{user.role === "ADMIN" && tab === "admin" && (
+  <>
+    {adminView === "dashboard" ? (
+      <>
+        <div className="page-heading">
+          <div>
+            <span className="eyebrow">PLATFORM MANAGEMENT</span>
+            <h1>Admin dashboard</h1>
+            <p>Monitor activity and manage business and deal approvals.</p>
+          </div>
+          <button className="outline-button" onClick={loadAdmin}>
+            <RefreshCw size={16} /> Refresh
+          </button>
+        </div>
 
-            <div className="stat-row admin-stats">
-              <StatCard title="Total users" value={stats.users ?? 0} icon={<User />} />
-              <StatCard title="Businesses" value={stats.businesses ?? 0} icon={<Store />} />
-              <StatCard title="Pending shops" value={stats.pendingBusinesses ?? 0} icon={<Clock />} />
-              <StatCard title="Total deals" value={stats.deals ?? 0} icon={<Tag />} />
-              <StatCard title="Pending deals" value={stats.pendingDeals ?? 0} icon={<Ticket />} />
-              <StatCard title="Coupons" value={stats.coupons ?? 0} icon={<Gift />} />
-            </div>
+        <div className="stat-row admin-stats">
+          <StatCard title="Total users" value={stats.users ?? 0} icon={<User />} onClick={() => openAdminList("users")} />
+          <StatCard title="Businesses" value={stats.businesses ?? 0} icon={<Store />} onClick={() => openAdminList("businesses")} />
+          <StatCard title="Pending shops" value={stats.pendingBusinesses ?? 0} icon={<Clock />} onClick={() => openAdminList("pendingBusinesses")} />
+          <StatCard title="Total deals" value={stats.deals ?? 0} icon={<Tag />} onClick={() => openAdminList("deals")} />
+          <StatCard title="Pending deals" value={stats.pendingDeals ?? 0} icon={<Ticket />} onClick={() => openAdminList("pendingDeals")} />
+          <StatCard title="Coupons" value={stats.coupons ?? 0} icon={<Gift />} onClick={() => openAdminList("coupons")} />
+        </div>
 
-            <div className="table-card">
-              <div className="table-title">Pending business approvals ({pendingBusinesses.length})</div>
-              {pendingBusinesses.length === 0 ? <div className="empty-state">No pending business approvals.</div> :
-                <div className="table-scroll">
-                  <table><thead><tr><th>Business</th><th>Address</th><th>Owner</th><th>Actions</th></tr></thead>
-                    <tbody>{pendingBusinesses.map(b => <tr key={b.id}>
-                      <td>{b.name}</td><td>{b.address}</td>
+        <div className="table-card">
+          <div className="table-title">Pending business approvals ({pendingBusinesses.length})</div>
+          {pendingBusinesses.length === 0 ? (
+            <div className="empty-state">No pending business approvals.</div>
+          ) : (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Business</th><th>Address</th><th>Owner</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                  {pendingBusinesses.map(b => (
+                    <tr key={b.id}>
+                      <td>{b.name}</td>
+                      <td>{b.address}</td>
                       <td>{(b as Business & { owner_name?: string }).owner_name}</td>
-                      <td><div className="action-group">
-                        <button className="approve-button" onClick={() => updateBusinessStatus(b.id, "APPROVED")}>Approve</button>
-                        <button className="reject-button" onClick={() => updateBusinessStatus(b.id, "REJECTED")}>Reject</button>
-                      </div></td>
-                    </tr>)}</tbody>
-                  </table>
-                </div>}
+                      <td>
+                        <div className="action-group">
+                          <button className="approve-button" onClick={() => updateBusinessStatus(b.id, "APPROVED")}>Approve</button>
+                          <button className="reject-button" onClick={() => updateBusinessStatus(b.id, "REJECTED")}>Reject</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
+          )}
+        </div>
 
-            <div className="table-card">
-              <div className="table-title">Pending deal approvals ({pendingDeals.length})</div>
-              {pendingDeals.length === 0 ? <div className="empty-state">No pending deals.</div> :
-                <div className="table-scroll">
-                  <table><thead><tr><th>Deal</th><th>Business</th><th>Actions</th></tr></thead>
-                    <tbody>{pendingDeals.map(deal => {
-                      const item = deal as { id: number; title: string; business_name: string };
-                      return <tr key={item.id}>
-                        <td>{item.title}</td><td>{item.business_name}</td>
-                        <td><div className="action-group">
-                          <button className="approve-button" onClick={() => updateDealStatus(item.id, "ACTIVE")}>Approve</button>
-                          <button className="reject-button" onClick={() => updateDealStatus(item.id, "REJECTED")}>Reject</button>
-                        </div></td>
-                      </tr>;
-                    })}</tbody>
-                  </table>
-                </div>}
+        <div className="table-card">
+          <div className="table-title">Pending deal approvals ({pendingDeals.length})</div>
+          {pendingDeals.length === 0 ? (
+            <div className="empty-state">No pending deals.</div>
+          ) : (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Deal</th><th>Business</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                  {pendingDeals.map(deal => {
+                    const item = deal as { id: number; title: string; business_name: string };
+                    return (
+                      <tr key={item.id}>
+                        <td>{item.title}</td>
+                        <td>{item.business_name}</td>
+                        <td>
+                          <div className="action-group">
+                            <button className="approve-button" onClick={() => updateDealStatus(item.id, "ACTIVE")}>Approve</button>
+                            <button className="reject-button" onClick={() => updateDealStatus(item.id, "REJECTED")}>Reject</button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </>}
+          )}
+        </div>
+      </>
+    ) : (
+      <>
+        <div className="page-heading">
+          <div>
+            <span className="eyebrow">PLATFORM MANAGEMENT</span>
+            <h1>
+              {{
+                users: "All Users",
+                businesses: "All Businesses",
+                pendingBusinesses: "Pending Businesses",
+                deals: "All Deals",
+                pendingDeals: "Pending Deals",
+                coupons: "All Coupons",
+                dashboard: "Admin Dashboard",
+              }[adminView]}
+            </h1>
+            <p>Search and manage platform records.</p>
+          </div>
+          <button className="outline-button" onClick={returnToAdminDashboard}>
+            ← Back to Dashboard
+          </button>
+        </div>
+
+        <div className="table-card">
+          <div className="table-title">
+            Total records: {adminPagination.total}
+          </div>
+
+          <div style={{ padding: "16px" }}>
+            <input
+              type="search"
+              placeholder="Search records..."
+              value={adminSearch}
+              onChange={(e) => searchAdminList(e.target.value)}
+              style={{ width: "100%", maxWidth: "420px" }}
+            />
+          </div>
+
+          {adminListLoading ? (
+            <div className="empty-state">Loading records...</div>
+          ) : adminRecords.length === 0 ? (
+            <div className="empty-state">No records found.</div>
+          ) : (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {(
+                      {
+                        users: [["full_name", "Name"], ["email", "Email"], ["role", "Role"], ["created_at", "Registered"]],
+                        businesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"], ["verification_status", "Status"]],
+                        pendingBusinesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"]],
+                        deals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
+                        pendingDeals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
+                        coupons: [["coupon_code", "Coupon Code"], ["discount_value", "Discount"], ["status", "Status"], ["customer_name", "Customer"], ["deal_title", "Deal"]],
+                        dashboard: [],
+                      } as Record<AdminView, string[][]>
+                    )[adminView].map(([key, label]) => (
+                      <th key={key}>{label}</th>
+                    ))}
+                    {adminView === "pendingBusinesses" || adminView === "pendingDeals" ? <th>Actions</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {adminRecords.map((record, index) => (
+                    <tr key={String(record.id ?? index)}>
+                      {(
+                        {
+                          users: [["full_name", "Name"], ["email", "Email"], ["role", "Role"], ["created_at", "Registered"]],
+                          businesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"], ["verification_status", "Status"]],
+                          pendingBusinesses: [["name", "Business"], ["owner_name", "Owner"], ["owner_email", "Email"], ["city", "City"]],
+                          deals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
+                          pendingDeals: [["title", "Deal"], ["business_name", "Business"], ["discount_type", "Discount"], ["status", "Status"]],
+                          coupons: [["coupon_code", "Coupon Code"], ["discount_value", "Discount"], ["status", "Status"], ["customer_name", "Customer"], ["deal_title", "Deal"]],
+                          dashboard: [],
+                        } as Record<AdminView, string[][]>
+                      )[adminView].map(([key]) => (
+                        <td key={key}>{String(record[key] ?? "—")}</td>
+                      ))}
+
+                      {adminView === "pendingBusinesses" ? (
+                        <td>
+                          <div className="action-group">
+                            <button className="approve-button" onClick={() => updateBusinessStatus(Number(record.id), "APPROVED")}>Approve</button>
+                            <button className="reject-button" onClick={() => updateBusinessStatus(Number(record.id), "REJECTED")}>Reject</button>
+                          </div>
+                        </td>
+                      ) : null}
+
+                      {adminView === "pendingDeals" ? (
+                        <td>
+                          <div className="action-group">
+                            <button className="approve-button" onClick={() => updateDealStatus(Number(record.id), "ACTIVE")}>Approve</button>
+                            <button className="reject-button" onClick={() => updateDealStatus(Number(record.id), "REJECTED")}>Reject</button>
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", padding: "16px", flexWrap: "wrap" }}>
+            <span>
+              Page {adminPagination.page} of {adminPagination.totalPages}
+            </span>
+            <div className="action-group">
+              <button
+                className="outline-button"
+                disabled={adminPage <= 1 || adminListLoading}
+                onClick={() => changeAdminPage(adminPage - 1)}
+              >
+                Previous
+              </button>
+              <button
+                className="outline-button"
+                disabled={adminPage >= adminPagination.totalPages || adminListLoading}
+                onClick={() => changeAdminPage(adminPage + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </div>
+      </>
+    )}
+  </>
+)}
+
 
           {/* BUSINESS REVIEWS PANEL */}
           {reviewsBusinessId !== null && (
@@ -1735,18 +2177,38 @@ function Field({ label, value, onChange, required = false, inputType = "text", p
   );
 }
 
-function StatCard({ title, value, icon }: {
+
+function StatCard({ title, value, icon, onClick }: {
   title: string;
   value: number;
   icon: React.ReactNode;
+  onClick?: () => void;
 }) {
   return (
-    <div className="stat-card">
+    <button
+      type="button"
+      className="stat-card"
+      onClick={onClick}
+      disabled={!onClick}
+      aria-label={`${title}: ${value}. Click to view details`}
+      style={{
+        width: "100%",
+        textAlign: "left",
+        font: "inherit",
+        color: "inherit",
+        cursor: onClick ? "pointer" : "default",
+        border: "none",
+      }}
+    >
       <div className="stat-icon">{icon}</div>
-      <div><span>{title}</span><strong>{value}</strong></div>
-    </div>
+      <div>
+        <span>{title}</span>
+        <strong>{value}</strong>
+      </div>
+    </button>
   );
 }
+
 
 function Status({ value }: { value: string }) {
   return <span className={`status-pill status-${value.toLowerCase()}`}>{value.replace("_", " ")}</span>;

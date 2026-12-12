@@ -3,6 +3,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "leaflet/dist/leaflet.css";
 import "./style.css";
+import "./auth-modern.css";
 import App from "./App";
 
 const rootElement = document.getElementById("root");
