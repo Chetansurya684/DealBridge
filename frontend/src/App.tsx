@@ -1382,13 +1382,6 @@ function App() {
         <div className="content-area">
           {message && <div className="alert success-alert"><CheckCircle size={17} />{message}<button onClick={() => setMessage("")}>×</button></div>}
           {error && <div className="alert error-alert">{error}<button onClick={() => setError("")}>×</button></div>}
-
-          {/* CUSTOMER: DISCOVER */}
-          {user.role === "CUSTOMER" && tab === "discover" && <>
-            <div className="page-heading">
-              <div><span className="eyebrow">LOCAL DISCOVERY</span><h1>Deals around you</h1><p>Explore offers from businesses in your neighbourhood.</p></div>
-              <button className="outline-button" onClick={() => loadNearbyDeals()}><RefreshCw size={16} /> Refresh</button>
-            </div>
 <div className="map-panel">
   <div className="map-heading">
     <strong>Explore businesses across India</strong>
@@ -1457,6 +1450,13 @@ function App() {
 </MarkerClusterGroup>
   </MapContainer>
 </div>
+          {/* CUSTOMER: DISCOVER */}
+          {user.role === "CUSTOMER" && tab === "discover" && <>
+            <div className="page-heading">
+              <div><span className="eyebrow">LOCAL DISCOVERY</span><h1>Deals around you</h1><p>Explore offers from businesses in your neighbourhood.</p></div>
+              <button className="outline-button" onClick={() => loadNearbyDeals()}><RefreshCw size={16} /> Refresh</button>
+            </div>
+
             <div className="location-panel">
               <div className="location-icon"><MapPin size={22} /></div>
               <div className="location-text"><strong>Your discovery area</strong><span>{location[0].toFixed(4)}, {location[1].toFixed(4)}</span></div>
