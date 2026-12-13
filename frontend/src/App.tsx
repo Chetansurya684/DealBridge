@@ -1389,50 +1389,7 @@ function App() {
               <div><span className="eyebrow">LOCAL DISCOVERY</span><h1>Deals around you</h1><p>Explore offers from businesses in your neighbourhood.</p></div>
               <button className="outline-button" onClick={() => loadNearbyDeals()}><RefreshCw size={16} /> Refresh</button>
             </div>
-
-            <div className="location-panel">
-              <div className="location-icon"><MapPin size={22} /></div>
-              <div className="location-text"><strong>Your discovery area</strong><span>{location[0].toFixed(4)}, {location[1].toFixed(4)}</span></div>
-              <select value={radius} onChange={e => { const value = Number(e.target.value); setRadius(value); loadNearbyDeals(location[0], location[1], value); }}>
-                <option value={1}>1 km</option><option value={3}>3 km</option><option value={5}>5 km</option><option value={10}>10 km</option><option value={20}>20 km</option>
-              </select>
-              <button className="primary-button gps-button" onClick={getGPSLocation}><LocateFixed size={17} /> Use my GPS</button>
-            </div>
-
-            <div className="search-row">
-              <div className="search-box"><Search size={19} /><input value={searchText} onChange={e => setSearchText(e.target.value)} placeholder="Search deals, shops or cities..." /></div>
-              <span className="results-count">{filteredDeals.length} deals found</span>
-            </div>
-
-            <div className="discover-grid">
-              <div className="deal-grid">
-                {loading && <div className="empty-state">Loading nearby deals...</div>}
-                {!loading && filteredDeals.length === 0 && <div className="empty-state"><Gift size={35} /><h3>No active deals nearby</h3><p>Try increasing your search radius or check again later.</p></div>}
-                {filteredDeals.map(deal => (
-                  <article className="deal-card" key={deal.deal_id}>
-                    <div className="deal-card-top">
-                      <span className="deal-tag">{deal.discount_type === "PERCENTAGE" ? `${deal.discount_value}% OFF` : deal.discount_type === "FIXED" ? `₹${deal.discount_value} OFF` : "SPECIAL OFFER"}</span>
-                      <span className="distance"><MapPin size={13} />{Number(deal.distance_km).toFixed(1)} km</span>
-                    </div>
-                    <div className="deal-art"><Gift size={34} /></div>
-                    <div className="deal-card-body">
-                      <h3>{deal.title}</h3>
-                      <strong className="business-name">{deal.business_name}</strong>
-                      <p>{deal.description || "Discover this exclusive local offer."}</p>
-                      <div className="deal-address"><MapPin size={14} />{deal.address}</div>
-                      <div className="deal-footer">
-                        <span><Clock size={14} /> Until {new Date(deal.expires_at).toLocaleDateString()}</span>
-                        <div className="deal-card-actions">
-                          <button type="button" className="outline-button" onClick={() => setReviewsBusinessId(deal.business_id)}>View Reviews</button>
-                          <button className="primary-button claim-button" onClick={() => claimCoupon(deal.deal_id)}>Claim</button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-
-              <div className="map-panel">
+<div className="map-panel">
   <div className="map-heading">
     <strong>Explore businesses across India</strong>
     <span>
@@ -1500,6 +1457,48 @@ function App() {
 </MarkerClusterGroup>
   </MapContainer>
 </div>
+            <div className="location-panel">
+              <div className="location-icon"><MapPin size={22} /></div>
+              <div className="location-text"><strong>Your discovery area</strong><span>{location[0].toFixed(4)}, {location[1].toFixed(4)}</span></div>
+              <select value={radius} onChange={e => { const value = Number(e.target.value); setRadius(value); loadNearbyDeals(location[0], location[1], value); }}>
+                <option value={1}>1 km</option><option value={3}>3 km</option><option value={5}>5 km</option><option value={10}>10 km</option><option value={20}>20 km</option>
+              </select>
+              <button className="primary-button gps-button" onClick={getGPSLocation}><LocateFixed size={17} /> Use my GPS</button>
+            </div>
+
+            <div className="search-row">
+              <div className="search-box"><Search size={19} /><input value={searchText} onChange={e => setSearchText(e.target.value)} placeholder="Search deals, shops or cities..." /></div>
+              <span className="results-count">{filteredDeals.length} deals found</span>
+            </div>
+
+            <div className="discover-grid">
+              <div className="deal-grid">
+                {loading && <div className="empty-state">Loading nearby deals...</div>}
+                {!loading && filteredDeals.length === 0 && <div className="empty-state"><Gift size={35} /><h3>No active deals nearby</h3><p>Try increasing your search radius or check again later.</p></div>}
+                {filteredDeals.map(deal => (
+                  <article className="deal-card" key={deal.deal_id}>
+                    <div className="deal-card-top">
+                      <span className="deal-tag">{deal.discount_type === "PERCENTAGE" ? `${deal.discount_value}% OFF` : deal.discount_type === "FIXED" ? `₹${deal.discount_value} OFF` : "SPECIAL OFFER"}</span>
+                      <span className="distance"><MapPin size={13} />{Number(deal.distance_km).toFixed(1)} km</span>
+                    </div>
+                    <div className="deal-art"><Gift size={34} /></div>
+                    <div className="deal-card-body">
+                      <h3>{deal.title}</h3>
+                      <strong className="business-name">{deal.business_name}</strong>
+                      <p>{deal.description || "Discover this exclusive local offer."}</p>
+                      <div className="deal-address"><MapPin size={14} />{deal.address}</div>
+                      <div className="deal-footer">
+                        <span><Clock size={14} /> Until {new Date(deal.expires_at).toLocaleDateString()}</span>
+                        <div className="deal-card-actions">
+                          <button type="button" className="outline-button" onClick={() => setReviewsBusinessId(deal.business_id)}>View Reviews</button>
+                          <button className="primary-button claim-button" onClick={() => claimCoupon(deal.deal_id)}>Claim</button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
             </div>
           </>}
 
