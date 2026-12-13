@@ -1,7 +1,11 @@
+
 import type * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+import MarkerClusterGroup from "react-leaflet-cluster";
+import "react-leaflet-cluster/dist/assets/MarkerCluster.css";
+import "react-leaflet-cluster/dist/assets/MarkerCluster.Default.css";
 import ReviewsPanel from "./ReviewsPanel";
 import {
   Store, MapPin, Tag, Ticket, ShieldCheck, LogOut, Search,
@@ -1449,49 +1453,51 @@ function App() {
       url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
     />
 
-    {mapBusinesses.map(business => {
-      const latitude = Number(business.latitude);
-      const longitude = Number(business.longitude);
+   <MarkerClusterGroup>
+  {mapBusinesses.map(business => {
+    const latitude = Number(business.latitude);
+    const longitude = Number(business.longitude);
 
-      if (
-        !Number.isFinite(latitude) ||
-        !Number.isFinite(longitude) ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180
-      ) {
-        return null;
-      }
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return null;
+    }
 
-      return (
-        <Marker
-          key={business.id}
-          position={[latitude, longitude]}
-        >
-          <Popup>
-            <div>
-              <strong>{business.name}</strong>
-              <br />
-              {business.category || "Business"}
-              <br />
-              {business.address}
-              <br />
-              {[business.city, business.state]
-                .filter(Boolean)
-                .join(", ")}
+    return (
+      <Marker
+        key={business.id}
+        position={[latitude, longitude]}
+      >
+        <Popup>
+          <div>
+            <strong>{business.name}</strong>
+            <br />
+            {business.category || "Business"}
+            <br />
+            {business.address}
+            <br />
+            {[business.city, business.state]
+              .filter(Boolean)
+              .join(", ")}
 
-              {business.description && (
-                <>
-                  <br />
-                  <span>{business.description}</span>
-                </>
-              )}
-            </div>
-          </Popup>
-        </Marker>
-      );
-    })}
+            {business.description && (
+              <>
+                <br />
+                <span>{business.description}</span>
+              </>
+            )}
+          </div>
+        </Popup>
+      </Marker>
+    );
+  })}
+</MarkerClusterGroup>
   </MapContainer>
 </div>
             </div>
