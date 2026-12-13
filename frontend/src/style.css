@@ -558,3 +558,875 @@ td code { padding: 5px 7px; border-radius: 5px; color: var(--green); background:
   .lp-mobile-bar a { padding: 12px 18px; border-radius: 12px; background: var(--lp-saffron); color: #3b2a00; font-size: 14px; font-weight: 800; text-decoration: none; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .lp-live::before { animation: none; } .lp-btn { transition: none; } }
+
+
+/* ==========================================
+   DEALBRIDGE - MODERN DASHBOARD ENHANCEMENTS
+========================================== */
+
+/* Dashboard page headings */
+.content-area {
+  animation: dashboardFadeIn 0.35s ease;
+}
+
+@keyframes dashboardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-heading h1 {
+  color: #123d2d;
+  letter-spacing: -1.2px;
+}
+
+.page-heading p {
+  line-height: 1.7;
+}
+
+/* Modern statistic cards */
+.stat-card {
+  position: relative;
+  overflow: hidden;
+  min-height: 100px;
+  padding: 19px;
+  border-radius: 16px;
+  border: 1px solid #e5eee8;
+  box-shadow: 0 5px 18px rgba(20, 54, 38, .035);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  border-color: #b9dfc8;
+  box-shadow: 0 13px 28px rgba(20, 80, 48, .09);
+}
+
+.stat-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #e4f5eb, #d5eee0);
+}
+
+.stat-card span {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.stat-card strong {
+  font-size: 25px;
+  letter-spacing: -.7px;
+}
+
+/* Modern panels and tables */
+.table-card,
+.form-card,
+.map-panel {
+  border-color: #e5eee8;
+  border-radius: 17px;
+  box-shadow: 0 7px 25px rgba(20, 54, 38, .045);
+}
+
+.table-title {
+  color: #173e2e;
+  font-size: 15px;
+}
+
+th {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  background: #f2f8f4;
+  color: #597366;
+}
+
+td {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+tbody tr:hover {
+  background: #f8fcf9;
+}
+
+/* Better buttons */
+.primary-button,
+.outline-button,
+.approve-button,
+.reject-button {
+  transition: all .2s ease;
+}
+
+.primary-button {
+  box-shadow: 0 5px 13px rgba(8, 116, 81, .13);
+}
+
+.primary-button:hover {
+  box-shadow: 0 8px 18px rgba(8, 116, 81, .2);
+}
+
+.outline-button:hover {
+  background: #f0f8f3;
+}
+
+/* Better mobile dashboard spacing */
+@media (max-width: 600px) {
+  .stat-card {
+    min-height: 91px;
+    padding: 13px;
+    gap: 9px;
+  }
+
+  .stat-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+
+  .stat-card strong {
+    font-size: 21px;
+  }
+
+  .table-card {
+    border-radius: 14px;
+  }
+}
+
+/* ==========================================
+   DEALBRIDGE - CUSTOMER DISCOVERY REDESIGN
+========================================== */
+
+.page-heading {
+  margin-bottom: 28px;
+}
+
+.page-heading h1 {
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -1.4px;
+}
+
+.location-panel {
+  padding: 19px;
+  border-radius: 17px;
+  background: linear-gradient(115deg, #ffffff, #f2faf5);
+  border-color: #dceee2;
+  box-shadow: 0 8px 24px rgba(20, 70, 40, .045);
+}
+
+.location-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #dcf3e5;
+}
+
+.location-text strong {
+  font-size: 13px;
+  color: #174631;
+}
+
+.location-text span {
+  font-size: 11px;
+}
+
+.location-panel select {
+  min-height: 42px;
+  border-radius: 10px;
+}
+
+.search-row {
+  margin-top: 24px;
+  margin-bottom: 20px;
+}
+
+.search-box {
+  max-width: 560px;
+  min-height: 48px;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(20, 54, 38, .035);
+}
+
+.search-box:focus-within {
+  border-color: #79bd96;
+  box-shadow: 0 0 0 3px rgba(8, 116, 81, .08);
+}
+
+.results-count {
+  font-weight: 700;
+  color: #527363;
+}
+
+/* Deal cards */
+.deal-grid {
+  gap: 19px;
+}
+
+.deal-card {
+  border-radius: 18px;
+  border-color: #e3ede6;
+  box-shadow: 0 5px 20px rgba(20, 54, 38, .035);
+}
+
+.deal-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 32px rgba(20, 70, 40, .10);
+  border-color: #b9dfc8;
+}
+
+.deal-card-top {
+  padding: 16px 16px 0;
+}
+
+.deal-tag {
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 10px;
+  letter-spacing: .3px;
+}
+
+.deal-art {
+  height: 115px;
+  margin: 14px 14px 0;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #e1f5e9, #ccebd9);
+}
+
+.deal-card-body {
+  padding: 17px;
+}
+
+.deal-card-body h3 {
+  font-size: 16px;
+  letter-spacing: -.4px;
+  color: #183e2d;
+}
+
+.business-name {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.deal-card-body > p {
+  margin-top: 9px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.deal-address {
+  min-height: 30px;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.deal-footer {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 13px;
+  margin-top: 15px;
+  padding-top: 14px;
+}
+
+.deal-footer > span {
+  font-size: 10px;
+}
+
+.deal-card-actions {
+  display: flex;
+  width: 100%;
+  gap: 9px;
+}
+
+.deal-card-actions button {
+  flex: 1;
+  min-height: 39px;
+  white-space: nowrap;
+}
+
+.deal-card-actions .claim-button {
+  font-weight: 800;
+}
+
+/* Map panel */
+.map-panel {
+  padding: 18px;
+  border-radius: 17px;
+  box-shadow: 0 8px 25px rgba(20, 54, 38, .05);
+}
+
+.map-heading {
+  font-size: 13px;
+  margin-bottom: 15px;
+}
+
+.deal-map {
+  border-radius: 13px;
+}
+
+/* Customer coupon dashboard */
+.stat-row:not(.admin-stats) .stat-card {
+  min-height: 105px;
+  background: linear-gradient(145deg, #ffffff, #f7fbf8);
+}
+
+.stat-row:not(.admin-stats) .stat-card:nth-child(2) .stat-icon {
+  color: #a87513;
+  background: #fff3d8;
+}
+
+.stat-row:not(.admin-stats) .stat-card:nth-child(3) .stat-icon {
+  color: #2776a2;
+  background: #e6f3fb;
+}
+
+/* Mobile customer experience */
+@media (max-width: 600px) {
+  .location-panel {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .deal-card {
+    border-radius: 16px;
+  }
+
+  .deal-art {
+    height: 105px;
+  }
+
+  .deal-card-actions button {
+    font-size: 10px;
+    padding-inline: 8px;
+  }
+
+  .map-panel {
+    padding: 13px;
+  }
+
+  .search-box {
+    max-width: 100%;
+  }
+}
+
+/* ==========================================
+   DEALBRIDGE - CUSTOMER MOBILE RESPONSIVE
+========================================== */
+
+@media (max-width: 768px) {
+
+  /* Main customer dashboard */
+  .content-area {
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
+    overflow-x: hidden;
+  }
+
+  .page-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .page-heading h1 {
+    font-size: 25px;
+    line-height: 1.25;
+  }
+
+  .page-heading p {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  /* Location controls */
+  .location-panel {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .location-icon {
+    flex-shrink: 0;
+  }
+
+  .location-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .location-panel select {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .gps-button {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  /* Search */
+  .search-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .search-box {
+    width: 100%;
+    max-width: none;
+    min-height: 46px;
+  }
+
+  .results-count {
+    font-size: 12px;
+  }
+
+  /* Discover layout */
+  .discover-grid {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 18px;
+  }
+
+  .deal-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 15px;
+  }
+
+  .deal-card {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .deal-card-body {
+    padding: 15px;
+  }
+
+  .deal-card-body h3 {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .deal-card-body > p {
+    font-size: 12px;
+  }
+
+  .deal-footer {
+    width: 100%;
+  }
+
+  .deal-card-actions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .deal-card-actions button {
+    min-width: 0;
+    min-height: 42px;
+    font-size: 11px;
+    padding: 8px;
+  }
+
+  /* Map */
+  .map-panel {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .deal-map {
+    width: 100%;
+    height: 280px;
+  }
+
+  /* Customer statistics */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+
+  .stat-card {
+    min-width: 0;
+  }
+
+  /* Coupon history */
+  .table-card {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table-scroll table {
+    min-width: 570px;
+  }
+}
+
+/* Small phones */
+@media (max-width: 480px) {
+
+  .content-area {
+    padding: 12px;
+  }
+
+  .page-heading h1 {
+    font-size: 22px;
+  }
+
+  .location-panel {
+    border-radius: 14px;
+  }
+
+  .deal-art {
+    height: 95px;
+  }
+
+  .deal-card-actions button {
+    font-size: 10px;
+  }
+
+  .stat-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+
+  .deal-map {
+    height: 240px;
+  }
+}
+
+/* Extra-small phones */
+@media (max-width: 360px) {
+
+  .content-area {
+    padding: 10px;
+  }
+
+  .deal-card-actions {
+    flex-direction: column;
+  }
+
+  .deal-card-actions button {
+    width: 100%;
+  }
+
+  .stat-card strong {
+    font-size: 19px;
+  }
+}
+
+/* ==========================================
+   DEALBRIDGE - BUSINESS OWNER DASHBOARD
+   PREMIUM UI ENHANCEMENT
+========================================== */
+
+/* Business page headings */
+.page-heading {
+  margin-bottom: 28px;
+}
+
+.page-heading h1 {
+  color: #123f2d;
+  font-size: clamp(27px, 3vw, 35px);
+  letter-spacing: -1.2px;
+  font-weight: 800;
+}
+
+.page-heading p {
+  color: #718278;
+  font-size: 13px;
+}
+
+/* Business registration and deal forms */
+.form-card {
+  padding: 26px;
+  border: 1px solid #e2eee6;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #ffffff, #fbfefc);
+  box-shadow: 0 9px 30px rgba(20, 70, 40, .055);
+}
+
+.form-card .section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #164d35;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.form-card .section-title svg {
+  color: #087451;
+}
+
+.form-card .muted {
+  margin-top: 7px;
+  margin-bottom: 22px;
+  color: #819087;
+  font-size: 12px;
+}
+
+/* Form fields */
+.form-grid,
+.form-stack {
+  gap: 17px;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 8px;
+  color: #344f41;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 45px;
+  padding: 11px 13px;
+  border: 1px solid #dfe9e2;
+  border-radius: 11px;
+  background: #fff;
+  color: #244333;
+  font-size: 13px;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: #46a878;
+  box-shadow: 0 0 0 3px rgba(8, 116, 81, .09);
+}
+
+.field textarea {
+  min-height: 105px;
+  resize: vertical;
+}
+
+/* GPS location */
+.gps-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid #dcefe2;
+  border-radius: 12px;
+  background: #eff9f2;
+  color: #24744c;
+  font-size: 12px;
+}
+
+.gps-info svg {
+  flex-shrink: 0;
+}
+
+.gps-info span {
+  flex: 1;
+}
+
+.gps-info .text-button {
+  color: #087451;
+  font-weight: 800;
+}
+
+/* Buttons */
+.primary-button,
+.outline-button {
+  min-height: 43px;
+  border-radius: 11px;
+  font-weight: 700;
+  transition: all .2s ease;
+}
+
+.primary-button {
+  box-shadow: 0 5px 13px rgba(8, 116, 81, .13);
+}
+
+.primary-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 20px rgba(8, 116, 81, .2);
+}
+
+.outline-button:hover {
+  border-color: #80c69c;
+  background: #f0f8f3;
+}
+
+/* Deal creation form */
+.narrow-card {
+  max-width: 850px;
+  padding: 27px;
+  border-radius: 20px;
+}
+
+.narrow-card .section-title {
+  margin-bottom: 22px;
+}
+
+.full-button {
+  width: 100%;
+  justify-content: center;
+  min-height: 48px;
+  font-size: 13px;
+}
+
+/* Registered businesses table */
+.table-card {
+  margin-top: 24px;
+  overflow: hidden;
+  border: 1px solid #e3eee6;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 7px 24px rgba(20, 54, 38, .04);
+}
+
+.table-title {
+  padding: 19px 21px;
+  color: #194b35;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.table-card th {
+  background: #f0f8f3;
+  color: #547362;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+}
+
+.table-card td {
+  color: #40594b;
+  font-size: 12px;
+}
+
+.table-card tbody tr:hover {
+  background: #f6fbf7;
+}
+
+/* Empty states */
+.empty-state {
+  padding: 35px 20px;
+  text-align: center;
+  color: #73877b;
+}
+
+/* ==========================================
+   BUSINESS OWNER MOBILE RESPONSIVENESS
+========================================== */
+
+@media (max-width: 768px) {
+
+  .page-heading {
+    gap: 13px;
+  }
+
+  .page-heading h1 {
+    font-size: 25px;
+  }
+
+  .form-card,
+  .narrow-card {
+    width: 100%;
+    max-width: 100%;
+    padding: 17px;
+    border-radius: 16px;
+  }
+
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .form-stack {
+    gap: 14px;
+  }
+
+  .field-full {
+    grid-column: 1 / -1;
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    font-size: 14px;
+    min-height: 46px;
+  }
+
+  .gps-info {
+    align-items: flex-start;
+  }
+
+  .gps-info .text-button {
+    width: 100%;
+    text-align: left;
+  }
+
+  .table-card {
+    border-radius: 14px;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table-scroll table {
+    min-width: 520px;
+  }
+
+  .full-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+
+  .page-heading h1 {
+    font-size: 22px;
+  }
+
+  .form-card,
+  .narrow-card {
+    padding: 14px;
+  }
+
+  .form-card .section-title {
+    font-size: 16px;
+  }
+
+  .primary-button,
+  .outline-button {
+    min-height: 43px;
+  }
+}
