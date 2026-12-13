@@ -116,6 +116,17 @@ type Business = {
   city?: string;
   verification_status: string;
 };
+type MapBusiness = {
+  id: number;
+  name: string;
+  description: string | null;
+  address: string;
+  city: string;
+  state: string;
+  latitude: number | string;
+  longitude: number | string;
+  category: string | null;
+};
 
 type Coupon = {
   id: number;
@@ -261,6 +272,8 @@ function App() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [mapBusinesses, setMapBusinesses] = useState<MapBusiness[]>([]);
+  const [mapLoading, setMapLoading] = useState(false);
   const [pendingBusinesses, setPendingBusinesses] = useState<Business[]>([]);
   const [pendingDeals, setPendingDeals] = useState<Record<string, unknown>[]>([]);
   const [stats, setStats] = useState<Record<string, number>>({});
@@ -566,6 +579,18 @@ function App() {
       notify(errorMessage(err), true);
     }
   }, []);
+  const loadMapBusinesses = useCallback(async () => {
+  setMapLoading(true);
+
+  try {
+    const response = await api.get("/businesses/map");
+    setMapBusinesses(response.data.businesses || []);
+  } catch (err) {
+    notify(errorMessage(err), true);
+  } finally {
+    setMapLoading(false);
+  }
+}, []);
 
   const loadAdmin = useCallback(async () => {
     try {
@@ -851,9 +876,10 @@ function App() {
     if (!user) return;
 
     if (user.role === "CUSTOMER") {
-      loadNearbyDeals();
-      loadCoupons();
-    }
+  loadNearbyDeals();
+  loadCoupons();
+  loadMapBusinesses();
+}
 
     if (user.role === "BUSINESS_OWNER") {
       loadBusinesses();
@@ -862,7 +888,14 @@ function App() {
     if (user.role === "ADMIN") {
       loadAdmin();
     }
-  }, [user, loadNearbyDeals, loadCoupons, loadBusinesses, loadAdmin]);
+  }, [
+  user,
+  loadNearbyDeals,
+  loadCoupons,
+  loadMapBusinesses,
+  loadBusinesses,
+  loadAdmin
+]);
 
   useEffect(() => {
     if (user?.role === "BUSINESS_OWNER" && tab === "subscriptions") {
@@ -1396,16 +1429,71 @@ function App() {
               </div>
 
               <div className="map-panel">
-                <div className="map-heading"><strong>Explore on map</strong><span>{filteredDeals.length} locations</span></div>
-                <MapContainer center={location} zoom={13} scrollWheelZoom className="deal-map" key={`${location[0]}-${location[1]}`}>
-                  <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                  {filteredDeals.map(deal => (
-                    <Marker key={deal.deal_id} position={[Number(deal.latitude), Number(deal.longitude)]}>
-                      <Popup><strong>{deal.business_name}</strong><br />{deal.title}</Popup>
-                    </Marker>
-                  ))}
-                </MapContainer>
-              </div>
+  <div className="map-heading">
+    <strong>Explore businesses across India</strong>
+    <span>
+      {mapLoading
+        ? "Loading businesses..."
+        : `${mapBusinesses.length} businesses`}
+    </span>
+  </div>
+
+  <MapContainer
+    center={[22.9734, 78.6569]}
+    zoom={5}
+    scrollWheelZoom={true}
+    className="deal-map"
+  >
+    <TileLayer
+      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+    />
+
+    {mapBusinesses.map(business => {
+      const latitude = Number(business.latitude);
+      const longitude = Number(business.longitude);
+
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        return null;
+      }
+
+      return (
+        <Marker
+          key={business.id}
+          position={[latitude, longitude]}
+        >
+          <Popup>
+            <div>
+              <strong>{business.name}</strong>
+              <br />
+              {business.category || "Business"}
+              <br />
+              {business.address}
+              <br />
+              {[business.city, business.state]
+                .filter(Boolean)
+                .join(", ")}
+
+              {business.description && (
+                <>
+                  <br />
+                  <span>{business.description}</span>
+                </>
+              )}
+            </div>
+          </Popup>
+        </Marker>
+      );
+    })}
+  </MapContainer>
+</div>
             </div>
           </>}
 

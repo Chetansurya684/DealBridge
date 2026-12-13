@@ -83,6 +83,44 @@ router.post("/", authenticateToken, async (req, res) => {
   }
 });
 
+// Get all approved businesses for the nationwide customer map
+// This endpoint intentionally does not filter by customer GPS or radius.
+router.get("/map", async (req, res) => {
+  try {
+    const [businesses] = await db.query(
+      `SELECT
+        b.id,
+        b.name,
+        b.description,
+        b.address,
+        b.city,
+        b.state,
+        b.latitude,
+        b.longitude,
+        c.name AS category
+      FROM businesses b
+      LEFT JOIN categories c ON b.category_id = c.id
+      WHERE b.verification_status = 'APPROVED'
+        AND b.latitude IS NOT NULL
+        AND b.longitude IS NOT NULL
+        AND b.latitude BETWEEN -90 AND 90
+        AND b.longitude BETWEEN -180 AND 180
+      ORDER BY b.name ASC`
+    );
+
+    res.json({
+      count: businesses.length,
+      businesses
+    });
+  } catch (error) {
+    console.error("Nationwide business map error:", error);
+
+    res.status(500).json({
+      message: "Unable to retrieve businesses for the map"
+    });
+  }
+});
+
 // Get my businesses
 router.get("/mine", authenticateToken, async (req, res) => {
   try {
