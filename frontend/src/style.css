@@ -1430,3 +1430,52 @@ tbody tr:hover {
     min-height: 43px;
   }
 }
+.coupon-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.coupon-qr img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 8px;
+  background: #ffffff;
+}
+
+.coupon-code-cell {
+  min-width: 190px;
+}
+
+.coupon-scanner {
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+#dealbridge-qr-reader {
+  width: 100%;
+  max-width: 420px;
+  margin: 15px auto;
+}
+
+#dealbridge-qr-reader video {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+  .coupon-scanner {
+    padding: 10px;
+  }
+
+  #dealbridge-qr-reader {
+    max-width: 100%;
+  }
+}

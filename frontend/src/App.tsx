@@ -1,4 +1,5 @@
-
+import QRCode from "qrcode";
+import { Html5QrcodeScanner } from "html5-qrcode";
 import type * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
@@ -1450,79 +1451,227 @@ function App() {
 </MarkerClusterGroup>
   </MapContainer>
 </div>
-          {/* CUSTOMER: DISCOVER */}
-          {user.role === "CUSTOMER" && tab === "discover" && <>
-            <div className="page-heading">
-              <div><span className="eyebrow">LOCAL DISCOVERY</span><h1>Deals around you</h1><p>Explore offers from businesses in your neighbourhood.</p></div>
-              <button className="outline-button" onClick={() => loadNearbyDeals()}><RefreshCw size={16} /> Refresh</button>
+          
+          
+{/* CUSTOMER: DISCOVER */}
+{user.role === "CUSTOMER" && tab === "discover" && <>
+  <div className="page-heading">
+    <div>
+      <span className="eyebrow">LOCAL DISCOVERY</span>
+      <h1>Deals around you</h1>
+      <p>Explore offers from businesses in your neighbourhood.</p>
+    </div>
+    <button className="outline-button" onClick={() => loadNearbyDeals()}>
+      <RefreshCw size={16} /> Refresh
+    </button>
+  </div>
+
+  <div className="location-panel">
+    <div className="location-icon">
+      <MapPin size={22} />
+    </div>
+
+    <div className="location-text">
+      <strong>Your discovery area</strong>
+      <span>{location[0].toFixed(4)}, {location[1].toFixed(4)}</span>
+    </div>
+
+    <select
+      value={radius}
+      onChange={e => {
+        const value = Number(e.target.value);
+        setRadius(value);
+        loadNearbyDeals(location[0], location[1], value);
+      }}
+    >
+      <option value={1}>1 km</option>
+      <option value={3}>3 km</option>
+      <option value={5}>5 km</option>
+      <option value={10}>10 km</option>
+      <option value={20}>20 km</option>
+    </select>
+
+    <button className="primary-button gps-button" onClick={getGPSLocation}>
+      <LocateFixed size={17} /> Use my GPS
+    </button>
+  </div>
+
+  <div className="search-row">
+    <div className="search-box">
+      <Search size={19} />
+      <input
+        value={searchText}
+        onChange={e => setSearchText(e.target.value)}
+        placeholder="Search deals, shops or cities..."
+      />
+    </div>
+    <span className="results-count">
+      {filteredDeals.length} deals found
+    </span>
+  </div>
+
+  <div className="discover-grid">
+    <div className="deal-grid">
+      {loading && (
+        <div className="empty-state">Loading nearby deals...</div>
+      )}
+
+      {!loading && filteredDeals.length === 0 && (
+        <div className="empty-state">
+          <Gift size={35} />
+          <h3>No active deals nearby</h3>
+          <p>Try increasing your search radius or check again later.</p>
+        </div>
+      )}
+
+      {filteredDeals.map(deal => (
+        <article className="deal-card" key={deal.deal_id}>
+          <div className="deal-card-top">
+            <span className="deal-tag">
+              {deal.discount_type === "PERCENTAGE"
+                ? `${deal.discount_value}% OFF`
+                : deal.discount_type === "FIXED"
+                  ? `₹${deal.discount_value} OFF`
+                  : "SPECIAL OFFER"}
+            </span>
+
+            <span className="distance">
+              <MapPin size={13} />
+              {Number(deal.distance_km).toFixed(1)} km
+            </span>
+          </div>
+
+          <div className="deal-art">
+            <Gift size={34} />
+          </div>
+
+          <div className="deal-card-body">
+            <h3>{deal.title}</h3>
+            <strong className="business-name">{deal.business_name}</strong>
+
+            <p>
+              {deal.description || "Discover this exclusive local offer."}
+            </p>
+
+            <div className="deal-address">
+              <MapPin size={14} />
+              {deal.address}
             </div>
 
-            <div className="location-panel">
-              <div className="location-icon"><MapPin size={22} /></div>
-              <div className="location-text"><strong>Your discovery area</strong><span>{location[0].toFixed(4)}, {location[1].toFixed(4)}</span></div>
-              <select value={radius} onChange={e => { const value = Number(e.target.value); setRadius(value); loadNearbyDeals(location[0], location[1], value); }}>
-                <option value={1}>1 km</option><option value={3}>3 km</option><option value={5}>5 km</option><option value={10}>10 km</option><option value={20}>20 km</option>
-              </select>
-              <button className="primary-button gps-button" onClick={getGPSLocation}><LocateFixed size={17} /> Use my GPS</button>
-            </div>
+            <div className="deal-footer">
+              <span>
+                <Clock size={14} />
+                Until {new Date(deal.expires_at).toLocaleDateString()}
+              </span>
 
-            <div className="search-row">
-              <div className="search-box"><Search size={19} /><input value={searchText} onChange={e => setSearchText(e.target.value)} placeholder="Search deals, shops or cities..." /></div>
-              <span className="results-count">{filteredDeals.length} deals found</span>
-            </div>
+              <div className="deal-card-actions">
+                <button
+                  type="button"
+                  className="outline-button"
+                  onClick={() => setReviewsBusinessId(deal.business_id)}
+                >
+                  View Reviews
+                </button>
 
-            <div className="discover-grid">
-              <div className="deal-grid">
-                {loading && <div className="empty-state">Loading nearby deals...</div>}
-                {!loading && filteredDeals.length === 0 && <div className="empty-state"><Gift size={35} /><h3>No active deals nearby</h3><p>Try increasing your search radius or check again later.</p></div>}
-                {filteredDeals.map(deal => (
-                  <article className="deal-card" key={deal.deal_id}>
-                    <div className="deal-card-top">
-                      <span className="deal-tag">{deal.discount_type === "PERCENTAGE" ? `${deal.discount_value}% OFF` : deal.discount_type === "FIXED" ? `₹${deal.discount_value} OFF` : "SPECIAL OFFER"}</span>
-                      <span className="distance"><MapPin size={13} />{Number(deal.distance_km).toFixed(1)} km</span>
-                    </div>
-                    <div className="deal-art"><Gift size={34} /></div>
-                    <div className="deal-card-body">
-                      <h3>{deal.title}</h3>
-                      <strong className="business-name">{deal.business_name}</strong>
-                      <p>{deal.description || "Discover this exclusive local offer."}</p>
-                      <div className="deal-address"><MapPin size={14} />{deal.address}</div>
-                      <div className="deal-footer">
-                        <span><Clock size={14} /> Until {new Date(deal.expires_at).toLocaleDateString()}</span>
-                        <div className="deal-card-actions">
-                          <button type="button" className="outline-button" onClick={() => setReviewsBusinessId(deal.business_id)}>View Reviews</button>
-                          <button className="primary-button claim-button" onClick={() => claimCoupon(deal.deal_id)}>Claim</button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                ))}
+                <button
+                  type="button"
+                  className="primary-button claim-button"
+                  onClick={() => claimCoupon(deal.deal_id)}
+                >
+                  Claim
+                </button>
               </div>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
 
-            </div>
-          </>}
+    
+      
+    </div>
+  
+</>}
 
-          {/* CUSTOMER: COUPONS */}
-          {user.role === "CUSTOMER" && tab === "coupons" && <>
-            <div className="page-heading">
-              <div><span className="eyebrow">YOUR REWARDS</span><h1>My coupons</h1><p>All your claimed local offers in one place.</p></div>
-              <button className="outline-button" onClick={loadCoupons}><RefreshCw size={16} /> Refresh</button>
-            </div>
-            <div className="stat-row">
-              <StatCard title="Total coupons" value={coupons.length} icon={<Ticket />} />
-              <StatCard title="Available" value={coupons.filter(c => c.status === "CLAIMED").length} icon={<Gift />} />
-              <StatCard title="Redeemed" value={coupons.filter(c => c.status === "REDEEMED").length} icon={<CheckCircle />} />
-            </div>
-            <div className="table-card">
-              <div className="table-title">Coupon history</div>
-              {coupons.length === 0 ? <div className="empty-state">You haven't claimed any coupons yet.</div> :
-                <div className="table-scroll">
-                  <table><thead><tr><th>Deal</th><th>Business</th><th>Coupon code</th><th>Status</th></tr></thead>
-                    <tbody>{coupons.map(c => <tr key={c.id}><td>{c.deal_title}</td><td>{c.business_name}</td><td><code>{c.coupon_code}</code></td><td><Status value={c.status} /></td></tr>)}</tbody>
-                  </table>
-                </div>}
-            </div>
-          </>}
+{/* CUSTOMER: COUPONS */}
+{user.role === "CUSTOMER" && tab === "coupons" && <>
+  <div className="page-heading">
+    <div>
+      <span className="eyebrow">YOUR REWARDS</span>
+      <h1>My coupons</h1>
+      <p>All your claimed local offers in one place.</p>
+    </div>
+    <button className="outline-button" onClick={loadCoupons}>
+      <RefreshCw size={16} /> Refresh
+    </button>
+  </div>
+
+  <div className="stat-row">
+    <StatCard
+      title="Total coupons"
+      value={coupons.length}
+      icon={<Ticket />}
+    />
+    <StatCard
+      title="Available"
+      value={coupons.filter(c => c.status === "CLAIMED").length}
+      icon={<Gift />}
+    />
+    <StatCard
+      title="Redeemed"
+      value={coupons.filter(c => c.status === "REDEEMED").length}
+      icon={<CheckCircle />}
+    />
+  </div>
+
+  <div className="table-card">
+    <div className="table-title">Coupon history</div>
+
+    {coupons.length === 0 ? (
+      <div className="empty-state">
+        You haven't claimed any coupons yet.
+      </div>
+    ) : (
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Deal</th>
+              <th>Business</th>
+              <th>Coupon code & QR</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {coupons.map(c => (
+              <tr key={c.id}>
+                <td>{c.deal_title}</td>
+
+                <td>{c.business_name}</td>
+
+                <td>
+                  <div className="coupon-code-cell">
+                    <code>{c.coupon_code}</code>
+
+                    {c.status === "CLAIMED" && (
+                      <CouponQRCode couponCode={c.coupon_code} />
+                    )}
+                  </div>
+                </td>
+
+                <td>
+                  <Status value={c.status} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </div>
+</>}
+
 
           {/* BUSINESS: REGISTERED BUSINESSES */}
           {user.role === "BUSINESS_OWNER" && tab === "business" && <>
@@ -1844,6 +1993,12 @@ function App() {
               <div className="redeem-icon"><Ticket size={35} /></div>
               <h2>Verify coupon code</h2>
               <p className="muted">Enter the unique code displayed on the customer's phone.</p>
+              <CouponQRScanner
+  onScan={(code) => {
+    setRedeemCode(code);
+    notify("QR scanned successfully. Verify the coupon to redeem it.");
+  }}
+/>
               <form onSubmit={redeemCoupon} className="form-stack">
                 <Field label="Coupon code" value={redeemCode} onChange={setRedeemCode} required placeholder="DB-XXXXXXXXXXXX" />
                 <button className="primary-button full-button"><CheckCircle size={18} /> Verify and redeem</button>
@@ -2042,7 +2197,138 @@ function App() {
     </div>
   );
 }
+function CouponQRCode({ couponCode }: { couponCode: string }) {
+  const [qrImage, setQrImage] = useState("");
+  const [qrLoading, setQrLoading] = useState(true);
+  const [qrError, setQrError] = useState("");
 
+  useEffect(() => {
+    let cancelled = false;
+
+    const generateQR = async () => {
+      try {
+        setQrLoading(true);
+        setQrError("");
+
+        const image = await QRCode.toDataURL(couponCode, {
+          width: 240,
+          margin: 2,
+          errorCorrectionLevel: "H",
+        });
+
+        if (!cancelled) {
+          setQrImage(image);
+        }
+      } catch {
+        if (!cancelled) {
+          setQrError("Unable to generate QR code.");
+        }
+      } finally {
+        if (!cancelled) {
+          setQrLoading(false);
+        }
+      }
+    };
+
+    generateQR();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [couponCode]);
+
+  const downloadQR = () => {
+    if (!qrImage) return;
+
+    const link = document.createElement("a");
+    link.href = qrImage;
+    link.download = `DealBridge-${couponCode}.png`;
+    link.click();
+  };
+
+  return (
+    <div className="coupon-qr">
+      {qrLoading && <p>Generating QR code...</p>}
+
+      {qrError && <p className="error-text">{qrError}</p>}
+
+      {qrImage && (
+        <>
+          <img
+            src={qrImage}
+            alt={`QR code for coupon ${couponCode}`}
+            width={180}
+            height={180}
+          />
+
+          <button
+            type="button"
+            className="outline-button"
+            onClick={downloadQR}
+          >
+            Download QR
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+function CouponQRScanner({
+  onScan,
+}: {
+  onScan: (code: string) => void;
+}) {
+  const [scannerError, setScannerError] = useState("");
+
+  useEffect(() => {
+    const scanner = new Html5QrcodeScanner(
+      "dealbridge-qr-reader",
+      {
+        fps: 10,
+        qrbox: {
+          width: 250,
+          height: 250,
+        },
+        rememberLastUsedCamera: true,
+      },
+      false
+    );
+
+    scanner.render(
+      (decodedText) => {
+        const couponCode = decodedText.trim();
+
+        if (couponCode) {
+          onScan(couponCode);
+          scanner.clear().catch(() => {});
+        }
+      },
+      () => {
+        // Ignore individual frame scanning errors.
+      }
+    );
+
+    return () => {
+      scanner.clear().catch(() => {});
+    };
+  }, [onScan]);
+
+  return (
+    <div className="coupon-scanner">
+      <h3>Scan customer QR code</h3>
+
+      <p className="muted">
+        Allow camera access and position the customer's QR code inside the box.
+      </p>
+
+      {scannerError && (
+        <p className="error-text">{scannerError}</p>
+      )}
+
+      <div id="dealbridge-qr-reader" />
+    </div>
+  );
+}
 function Field({ label, value, onChange, required = false, inputType = "text", placeholder = "" }: {
   label: string;
   value: string;
