@@ -1479,3 +1479,431 @@ tbody tr:hover {
     max-width: 100%;
   }
 }
+
+
+
+/* ==========================================
+   DEALBRIDGE - FINAL MOBILE RESPONSIVENESS
+   ========================================== */
+
+/* Prevent horizontal overflow */
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+img,
+video,
+iframe {
+  max-width: 100%;
+}
+
+/* Tablets and smaller laptops */
+@media (max-width: 1024px) {
+  .main-area {
+    min-width: 0;
+  }
+
+  .content-area {
+    width: 100%;
+    padding: 24px 20px;
+  }
+
+  .discover-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .deal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .map-panel {
+    position: static;
+    width: 100%;
+  }
+
+  .deal-map {
+    height: 350px;
+  }
+}
+
+/* Mobile devices */
+@media (max-width: 768px) {
+  .app-shell {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .sidebar {
+    width: min(280px, 85vw);
+    max-width: 85vw;
+    z-index: 50;
+  }
+
+  .mobile-overlay {
+    z-index: 40;
+  }
+
+  .main-area {
+    width: 100%;
+    margin-left: 0;
+    min-width: 0;
+  }
+
+  .topbar {
+    width: 100%;
+    height: 62px;
+    padding: 0 13px;
+    gap: 10px;
+  }
+
+  .topbar-title {
+    font-size: 13px;
+  }
+
+  .topbar-subtitle {
+    font-size: 10px;
+  }
+
+  .content-area {
+    width: 100%;
+    padding: 18px 13px;
+    overflow-x: hidden;
+  }
+
+  .page-heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .page-heading h1 {
+    font-size: 25px;
+    line-height: 1.25;
+  }
+
+  .page-heading p {
+    font-size: 12px;
+  }
+
+  .page-heading > button {
+    max-width: 100%;
+  }
+
+  /* Location and GPS */
+  .location-panel {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 11px;
+    width: 100%;
+    padding: 13px;
+  }
+
+  .location-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .location-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .location-panel select,
+  .location-panel .gps-button {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 45px;
+  }
+
+  /* Search */
+  .search-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 9px;
+  }
+
+  .search-box {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .results-count {
+    font-size: 12px;
+  }
+
+  /* Deal cards */
+  .discover-grid {
+    display: block;
+    width: 100%;
+  }
+
+  .deal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 12px;
+  }
+
+  .deal-card {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .deal-card-top {
+    gap: 6px;
+    padding: 12px 10px 0;
+    flex-wrap: wrap;
+  }
+
+  .deal-tag {
+    font-size: 9px;
+  }
+
+  .deal-art {
+    height: 95px;
+    margin: 11px 10px 0;
+  }
+
+  .deal-card-body {
+    padding: 12px;
+  }
+
+  .deal-card-body h3 {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .deal-card-body > p {
+    min-height: 0;
+    font-size: 11px;
+  }
+
+  .deal-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 11px;
+  }
+
+  .deal-card-actions {
+    display: flex;
+    width: 100%;
+    gap: 7px;
+  }
+
+  .deal-card-actions button {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 5px;
+    font-size: 10px;
+    white-space: normal;
+  }
+
+  /* Maps */
+  .map-panel {
+    width: 100%;
+    margin-top: 16px;
+    padding: 12px;
+  }
+
+  .deal-map {
+    width: 100%;
+    height: 280px;
+  }
+
+  /* Statistics */
+  .stat-row,
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stat-card {
+    min-width: 0;
+    padding: 12px;
+  }
+
+  .stat-card strong {
+    font-size: 20px;
+  }
+
+  /* Forms */
+  .form-card,
+  .narrow-card {
+    width: 100%;
+    max-width: 100%;
+    padding: 17px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field-full {
+    grid-column: auto;
+  }
+
+  .redeem-card {
+    padding: 20px 14px;
+  }
+
+  /* Tables and coupons */
+  .table-card {
+    width: 100%;
+    min-width: 0;
+    padding: 13px;
+  }
+
+  .table-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    min-width: 600px;
+  }
+
+  .coupon-code-cell {
+    min-width: 150px;
+  }
+
+  .coupon-qr img {
+    width: 150px;
+    height: 150px;
+    object-fit: contain;
+  }
+
+  /* QR scanner */
+  .coupon-scanner {
+    width: 100%;
+    padding: 12px;
+    overflow: hidden;
+  }
+
+  #dealbridge-qr-reader {
+    width: 100%;
+    max-width: 100%;
+    margin: 12px auto;
+  }
+
+  #dealbridge-qr-reader video {
+    width: 100% !important;
+    height: auto !important;
+    object-fit: cover;
+  }
+
+  /* Subscription */
+  .subscription-plan-highlight {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .subscription-topline {
+    flex-direction: column;
+  }
+
+  .plan-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .subscription-features {
+    grid-template-columns: 1fr;
+  }
+
+  .app-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+/* Small phones */
+@media (max-width: 480px) {
+  .content-area {
+    padding: 15px 10px;
+  }
+
+  .topbar {
+    padding: 0 10px;
+  }
+
+  .page-heading h1 {
+    font-size: 22px;
+  }
+
+  .deal-grid {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .deal-art {
+    height: 115px;
+  }
+
+  .deal-card-body {
+    padding: 14px;
+  }
+
+  .deal-card-body h3 {
+    font-size: 15px;
+  }
+
+  .deal-card-actions button {
+    min-height: 42px;
+    font-size: 11px;
+  }
+
+  .stat-row,
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-card {
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .stat-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .stat-card strong {
+    font-size: 18px;
+  }
+
+  .deal-map {
+    height: 240px;
+  }
+
+  .primary-button,
+  .outline-button {
+    min-height: 42px;
+  }
+
+  .redeem-card h2 {
+    font-size: 20px;
+  }
+}
+
+/* Touch-friendly controls */
+@media (hover: none) and (pointer: coarse) {
+  button,
+  select,
+  input {
+    min-height: 42px;
+  }
+
+  .nav-item {
+    min-height: 46px;
+  }
+}
