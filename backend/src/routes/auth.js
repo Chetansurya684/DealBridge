@@ -6,7 +6,11 @@ const crypto = require("crypto");
 
 const db = require("../config/db");
 const authenticateToken = require("../middleware/auth");
-const { sendBusinessEmailOtp } = require("../services/email");
+
+const {
+  sendBusinessEmailOtp,
+  sendPasswordResetEmail
+} = require("../services/email");
 
 const router = express.Router();
 
@@ -15,7 +19,14 @@ const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const OTP_MAX_SENDS_PER_DAY = 5;
 
+const PASSWORD_RESET_EXPIRY_MINUTES = 15;
+const PASSWORD_RESET_COOLDOWN_SECONDS = 60;
+const PASSWORD_RESET_MAX_SENDS_PER_DAY = 5;
+
 const VERIFIABLE_ROLES = ["CUSTOMER", "BUSINESS_OWNER"];
+
+const PASSWORD_RESET_GENERIC_MESSAGE =
+  "If an eligible account exists with that email address, a password reset link will be sent shortly.";
 
 // ==========================================
 // JWT TOKEN
@@ -246,8 +257,6 @@ router.post("/register", async (req, res) => {
 
     const userId = result.insertId;
 
-    // CUSTOMER AND BUSINESS OWNER:
-    // Both accounts require email OTP verification.
     try {
       await sendEmailOtp(userId, normalizedEmail);
 
@@ -373,8 +382,6 @@ router.post("/verify-business-email-otp", async (req, res) => {
       [otpRecord.id]
     );
 
-    // CUSTOMER:
-    // Verification completes registration, but does not log the user in.
     if (user.role === "CUSTOMER") {
       return res.json({
         success: true,
@@ -386,8 +393,6 @@ router.post("/verify-business-email-otp", async (req, res) => {
       });
     }
 
-    // BUSINESS OWNER:
-    // Preserve the existing automatic login after OTP verification.
     const token = createToken(user);
 
     return res.json({
@@ -435,7 +440,6 @@ router.post("/resend-business-email-otp", async (req, res) => {
       });
     }
 
-    // RESEND COOLDOWN
     const [otpHistory] = await db.query(
       `SELECT id, created_at
        FROM business_email_otps
@@ -462,7 +466,6 @@ router.post("/resend-business-email-otp", async (req, res) => {
       }
     }
 
-    // MAXIMUM FIVE OTP REQUESTS IN 24 HOURS
     const [dailyCount] = await db.query(
       `SELECT COUNT(*) AS total
        FROM business_email_otps
@@ -574,7 +577,6 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // Both Customers and Business Owners must verify their email.
     if (
       VERIFIABLE_ROLES.includes(user.role) &&
       !user.email_verified_at
@@ -600,6 +602,258 @@ router.post("/login", async (req, res) => {
     return res.status(500).json({
       message: "Login failed"
     });
+  }
+});
+
+// ==========================================
+// REQUEST PASSWORD RESET
+// ==========================================
+
+router.post("/forgot-password", async (req, res) => {
+  const genericResponse = {
+    success: true,
+    message: PASSWORD_RESET_GENERIC_MESSAGE
+  };
+
+  try {
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+
+    const role = req.body.role;
+
+    if (
+      !email ||
+      email.length > 150 ||
+      !VERIFIABLE_ROLES.includes(role)
+    ) {
+      return res.json(genericResponse);
+    }
+
+    const [users] = await db.query(
+      `SELECT id, email, role, email_verified_at
+       FROM users
+       WHERE email = ?
+         AND role = ?
+       LIMIT 1`,
+      [email, role]
+    );
+
+    if (
+      users.length === 0 ||
+      !users[0].email_verified_at
+    ) {
+      return res.json(genericResponse);
+    }
+
+    const user = users[0];
+
+    const [history] = await db.query(
+      `SELECT
+         COUNT(*) AS total,
+         MAX(created_at) AS latest
+       FROM password_reset_tokens
+       WHERE user_id = ?
+         AND created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)`,
+      [user.id]
+    );
+
+    if (Number(history[0].total) >= PASSWORD_RESET_MAX_SENDS_PER_DAY) {
+      return res.json(genericResponse);
+    }
+
+    if (history[0].latest) {
+      const secondsSinceLastRequest =
+        (Date.now() - new Date(history[0].latest).getTime()) / 1000;
+
+      if (secondsSinceLastRequest < PASSWORD_RESET_COOLDOWN_SECONDS) {
+        return res.json(genericResponse);
+      }
+    }
+
+    const frontendUrl =
+      process.env.FRONTEND_URL ||
+      "https://deal-bridge-henna.vercel.app";
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+
+    const tokenHash = crypto
+      .createHash("sha256")
+      .update(rawToken)
+      .digest("hex");
+
+    const expiresAt = new Date(
+      Date.now() + PASSWORD_RESET_EXPIRY_MINUTES * 60 * 1000
+    );
+
+    await db.query(
+      `UPDATE password_reset_tokens
+       SET used_at = NOW()
+       WHERE user_id = ?
+         AND used_at IS NULL`,
+      [user.id]
+    );
+
+    const [result] = await db.query(
+      `INSERT INTO password_reset_tokens
+        (user_id, token_hash, expires_at)
+       VALUES (?, ?, ?)`,
+      [user.id, tokenHash, expiresAt]
+    );
+
+    try {
+      const resetUrl = new URL("/", frontendUrl);
+      resetUrl.searchParams.set("resetToken", rawToken);
+
+      await sendPasswordResetEmail(
+        user.email,
+        resetUrl.toString()
+      );
+    } catch (emailError) {
+      await db.query(
+        `UPDATE password_reset_tokens
+         SET used_at = NOW()
+         WHERE id = ?`,
+        [result.insertId]
+      );
+
+      console.error(
+        "[DealBridge Auth] Password reset email delivery failed:",
+        emailError.message
+      );
+    }
+
+    return res.json(genericResponse);
+  } catch (error) {
+    console.error(
+      "[DealBridge Auth] Forgot password error:",
+      error.message
+    );
+
+    return res.json(genericResponse);
+  }
+});
+
+// ==========================================
+// RESET PASSWORD USING EMAIL TOKEN
+// ==========================================
+
+router.post("/reset-password", async (req, res) => {
+  let connection;
+
+  try {
+    const { token, password } = req.body;
+
+    if (
+      typeof token !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(token) ||
+      typeof password !== "string"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired password reset link."
+      });
+    }
+
+    if (password.length < 8 || password.length > 128) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must contain between 8 and 128 characters."
+      });
+    }
+
+    const tokenHash = crypto
+      .createHash("sha256")
+      .update(token)
+      .digest("hex");
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    const [rows] = await connection.query(
+      `SELECT
+         pr.id,
+         pr.user_id,
+         pr.expires_at,
+         u.role
+       FROM password_reset_tokens pr
+       INNER JOIN users u ON u.id = pr.user_id
+       WHERE pr.token_hash = ?
+         AND pr.used_at IS NULL
+         AND pr.expires_at > NOW()
+         AND u.role IN ('CUSTOMER', 'BUSINESS_OWNER')
+       LIMIT 1
+       FOR UPDATE`,
+      [tokenHash]
+    );
+
+    if (rows.length === 0) {
+      await connection.rollback();
+
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired password reset link."
+      });
+    }
+
+    const resetRecord = rows[0];
+
+    await connection.query(
+      `UPDATE users
+       SET password_hash = ?
+       WHERE id = ?`,
+      [passwordHash, resetRecord.user_id]
+    );
+
+    await connection.query(
+      `UPDATE password_reset_tokens
+       SET used_at = NOW()
+       WHERE id = ?`,
+      [resetRecord.id]
+    );
+
+    await connection.query(
+      `UPDATE password_reset_tokens
+       SET used_at = NOW()
+       WHERE user_id = ?
+         AND used_at IS NULL`,
+      [resetRecord.user_id]
+    );
+
+    await connection.commit();
+
+    return res.json({
+      success: true,
+      message: "Your password has been reset successfully. Please log in."
+    });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error(
+          "[DealBridge Auth] Password reset rollback failed:",
+          rollbackError.message
+        );
+      }
+    }
+
+    console.error(
+      "[DealBridge Auth] Reset password error:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to reset your password. Please try again."
+    });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
   }
 });
 

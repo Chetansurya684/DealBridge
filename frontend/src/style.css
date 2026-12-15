@@ -1907,3 +1907,58 @@ iframe {
     min-height: 46px;
   }
 }
+/* =====================================
+   DEALBRIDGE PASSWORD RESET
+===================================== */
+
+.forgot-password-row {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  margin: 2px 0 8px;
+}
+
+.forgot-password-link {
+  border: none;
+  background: transparent;
+  color: #087451;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 0;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.forgot-password-link:hover {
+  color: #06583e;
+  text-decoration: underline;
+}
+
+.forgot-password-link:focus-visible,
+.back-under:focus-visible {
+  outline: 3px solid rgba(8, 116, 81, 0.25);
+  outline-offset: 3px;
+}
+
+.auth-form .field {
+  min-width: 0;
+}
+
+.auth-form .input-with-icon input {
+  min-width: 0;
+  width: 100%;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 480px) {
+  .forgot-password-row {
+    margin-top: 2px;
+    margin-bottom: 6px;
+  }
+
+  .forgot-password-link {
+    min-height: 36px;
+    font-size: 13px;
+  }
+}

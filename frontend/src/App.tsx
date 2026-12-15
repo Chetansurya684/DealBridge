@@ -273,6 +273,40 @@ function App() {
   const [verificationEmail, setVerificationEmail] = useState("");
   const [verificationOtp, setVerificationOtp] = useState("");
   const [otpLoading, setOtpLoading] = useState(false);
+  // Password reset state
+const [authView, setAuthView] = useState<
+  "normal" | "forgot-password" | "reset-password"
+>("normal");
+
+const [forgotEmail, setForgotEmail] = useState("");
+const [forgotLoading, setForgotLoading] = useState(false);
+
+const [resetToken, setResetToken] = useState("");
+const [newPassword, setNewPassword] = useState("");
+const [confirmNewPassword, setConfirmNewPassword] = useState("");
+const [resetLoading, setResetLoading] = useState(false);
+
+const [showNewPassword, setShowNewPassword] = useState(false);
+const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("resetToken");
+
+  if (token) {
+    setResetToken(token);
+    setAuthStep("auth");
+    setAuthMode("login");
+    setAuthView("reset-password");
+
+    // Remove the token from the browser address bar
+    window.history.replaceState(
+      {},
+      document.title,
+      window.location.pathname
+    );
+  }
+}, []);
 
   const [deals, setDeals] = useState<Deal[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -443,6 +477,92 @@ function App() {
       setLoading(false);
     }
   };
+  
+  const requestPasswordReset = async (
+    e: React.FormEvent<HTMLFormElement>
+  ) => {
+    e.preventDefault();
+
+    const email = forgotEmail.trim().toLowerCase();
+
+    if (!email) {
+      notify("Please enter your registered email address.");
+      return;
+    }
+
+    try {
+      setForgotLoading(true);
+      notify("");
+
+      const response = await api.post("/auth/forgot-password", {
+        email,
+        role: authRole,
+      });
+
+      notify(
+        response.data?.message ||
+          "If an eligible account exists with that email address, a password reset link will be sent shortly."
+      );
+    } catch (err: any) {
+      notify(
+        err.response?.data?.message ||
+          "Unable to process your request. Please try again."
+      );
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const submitNewPassword = async (
+    e: React.FormEvent<HTMLFormElement>
+  ) => {
+    e.preventDefault();
+
+    if (newPassword.length < 8) {
+      notify("Password must contain at least 8 characters.");
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      notify("Passwords do not match.");
+      return;
+    }
+
+    if (!resetToken) {
+      notify("Reset link is invalid. Please request a new link.");
+      return;
+    }
+
+    try {
+      setResetLoading(true);
+      notify("");
+
+      const response = await api.post("/auth/reset-password", {
+        token: resetToken,
+        password: newPassword,
+      });
+
+      notify(
+        response.data?.message ||
+          "Password reset successful. You can now sign in."
+      );
+
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setResetToken("");
+      setAuthView("normal");
+      setAuthMode("login");
+      setAuthStep("auth");
+    } catch (err: any) {
+      notify(
+        err.response?.data?.message ||
+          "This reset link is invalid or expired. Please request a new one."
+      );
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
 
   // Verify business email OTP
   const verifyBusinessEmail = async (event: React.FormEvent) => {
@@ -1089,7 +1209,132 @@ function App() {
 
             <aside className="lp-card" id="auth">
               {!pendingVerification ? (
-                authStep === "role" ? (
+  authView === "reset-password" ? (
+    <>
+      <div className="auth-heading">
+        <h2>Create a new password</h2>
+        <p>Choose a strong password for your DealBridge account.</p>
+      </div>
+
+      <form onSubmit={submitNewPassword} className="auth-form" style={{ marginTop: 22 }}>
+        <div className="field">
+          <label>New password</label>
+          <div className="input-with-icon">
+            <LockKeyhole size={17} />
+            <input
+              type={showNewPassword ? "text" : "password"}
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={e => setNewPassword(e.target.value)}
+              placeholder="Enter new password"
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              onClick={() => setShowNewPassword(!showNewPassword)}
+            >
+              {showNewPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+        </div>
+
+        <div className="field">
+          <label>Confirm new password</label>
+          <div className="input-with-icon">
+            <LockKeyhole size={17} />
+            <input
+              type={showConfirmPassword ? "text" : "password"}
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete="new-password"
+              value={confirmNewPassword}
+              onChange={e => setConfirmNewPassword(e.target.value)}
+              placeholder="Confirm new password"
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+            >
+              {showConfirmPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          className="auth-submit"
+          disabled={resetLoading || newPassword.length < 8 || newPassword !== confirmNewPassword}
+        >
+          <span>{resetLoading ? "Updating password..." : "Reset password"}</span>
+          {!resetLoading && <ShieldCheck size={18} />}
+        </button>
+      </form>
+
+      <button
+        type="button"
+        className="back-under"
+        onClick={() => {
+          setAuthView("normal");
+          setAuthMode("login");
+          setAuthStep("auth");
+          notify("");
+        }}
+      >
+        ← Back to sign in
+      </button>
+    </>
+  ) : authView === "forgot-password" ? (
+    <>
+      <div className="auth-heading">
+        <h2>Forgot your password?</h2>
+        <p>Enter your registered email to receive a secure reset link.</p>
+      </div>
+
+      <form onSubmit={requestPasswordReset} className="auth-form" style={{ marginTop: 22 }}>
+        <div className="field">
+          <label>Email address</label>
+          <div className="input-with-icon">
+            <Mail size={17} />
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={forgotEmail}
+              onChange={e => setForgotEmail(e.target.value)}
+              placeholder="you@example.com"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          className="auth-submit"
+          disabled={forgotLoading || !forgotEmail.trim()}
+        >
+          <span>{forgotLoading ? "Sending reset link..." : "Send reset link"}</span>
+          {!forgotLoading && <Mail size={18} />}
+        </button>
+      </form>
+
+      <button
+        type="button"
+        className="back-under"
+        disabled={forgotLoading}
+        onClick={() => {
+          setAuthView("normal");
+          setAuthMode("login");
+          notify("");
+        }}
+      >
+        ← Back to sign in
+      </button>
+    </>
+  ) : authStep === "role" ? (
                   <>
                     <div className="auth-heading">
                       <h2>Welcome to DealBridge</h2>
@@ -1183,6 +1428,21 @@ function App() {
                             {showPassword ? "Hide" : "Show"}
                           </button>
                         </div>
+                        {authMode === "login" && !adminLoginMode && (
+  <div className="forgot-password-row">
+    <button
+      type="button"
+      className="forgot-password-link"
+      onClick={() => {
+        setForgotEmail(authEmail);
+        setAuthView("forgot-password");
+        notify("");
+      }}
+    >
+      Forgot Password?
+    </button>
+  </div>
+)}
                       </div>
 
                       <button type="submit" className="auth-submit" disabled={loading}>
@@ -2378,6 +2638,6 @@ function StatCard({ title, value, icon, onClick }: {
 
 function Status({ value }: { value: string }) {
   return <span className={`status-pill status-${value.toLowerCase()}`}>{value.replace("_", " ")}</span>;
-}
 
+}
 export default App;
